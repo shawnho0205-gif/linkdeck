@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "linkdeck",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-12",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Free deployment without buying a domain: https://linkdeck.<your-subdomain>.workers.dev
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // Optional: uncomment below if you want to bind your own Cloudflare domain
+  // "routes": [
+  //   {
+  //     "pattern": "your-domain.example",
+  //     "custom_domain": true
+  //   }
+  // ],
+
+  "vars": {
+    // Secret admin URL path -> https://your-host/<ADMIN_PATH>/
+    // Tip: change this to a custom random path before deploying!
+    "ADMIN_PATH": "admin",
+    // Default UI language: "zh-TW" | "en" | "ko"
+    "DEFAULT_LANG": "zh-TW"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "linkdeck-db",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "kv_namespaces": [
+    {
+      "binding": "FILES_KV",
+      "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+    }
+  ],
+
+  "triggers": {
+    // Daily cleanup of expired links & files (UTC 19:00)
+    "crons": ["0 19 * * *"]
+  },
+
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}
