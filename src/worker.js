@@ -4,6 +4,11 @@ import { getDict, normalizeLang } from "./i18n.js";
 import { renderManifest, renderServiceWorker } from "./pwa.js";
 import { getPwaIconBytes } from "./pwaAssets.js";
 import { QR_CLIENT_SCRIPT } from "./qr.js";
+import { renderRemotePage } from "./remotePage.js";
+import { RemoteRoom, isValidRemoteRoomId } from "./remoteRoom.js";
+import { getLogoPngBytes } from "./logoAsset.js";
+
+export { RemoteRoom };
 
 const MAX_UPLOAD_MB = 24;
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
@@ -110,7 +115,7 @@ function renderLinkPasswordPage({ slug, hostDisplay, error, defaultLang = "zh-TW
   const safeHost = escapeHtml(hostDisplay);
   const safeSlug = escapeHtml(slug);
   const safeErr = error ? escapeHtml(error) : "";
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><title>${escapeHtml(t.pwPageTitle)} · ${safeHost}/${safeSlug}</title><style>*,*::before,*::after{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));background:#F6F5F1;color:#18181B;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Apple SD Gothic Neo","Microsoft JhengHei",sans-serif}main{width:100%;max-width:390px;background:#FFF;border:1px solid #E5E3DC;border-radius:16px;padding:34px 26px 30px;box-shadow:0 8px 28px rgba(24,24,27,.06)}.brand{display:inline-flex;align-items:center;gap:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600;font-size:14px;color:#5C5B57;word-break:break-all}.dot{width:10px;height:10px;border-radius:3px;background:#1E40AF;flex-shrink:0}h1{margin:16px 0 6px;font-size:21px;font-weight:700;letter-spacing:-.02em}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#5C5B57}.err{margin-bottom:14px;padding:10px 12px;border-radius:8px;background:#FEF2F2;color:#B91C1C;font-size:13px;font-weight:500}.pw-wrap{position:relative;margin-bottom:14px}input{width:100%;height:46px;padding:0 58px 0 14px;border:1px solid #D1CEC4;border-radius:12px;font:inherit;font-size:16px;background:#FFF;color:#18181B;transition:border-color .15s,box-shadow .15s}input:focus{outline:none;border-color:#1E40AF;box-shadow:0 0 0 3px rgba(30,64,175,.12)}.toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#8A8882;min-height:38px;padding:0 10px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer}.toggle:hover{color:#18181B;background:#FAF9F6}.btn{width:100%;min-height:46px;border:none;border-radius:12px;background:#1E40AF;color:#FFF;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background-color .15s}.btn:hover{background:#1D4ED8}</style></head><body><main><div class="brand"><span class="dot"></span>${safeHost}/${safeSlug}</div><h1>${escapeHtml(t.pwPageHeading)}</h1><p>${escapeHtml(t.pwPageDesc)}</p>${safeErr ? `<div class="err">${safeErr}</div>` : ""}<form method="POST" autocomplete="off"><div class="pw-wrap"><input id="pw" name="password" type="password" inputmode="text" placeholder="${escapeHtml(t.pwPlaceholder)}" maxlength="64" required autofocus><button id="tg" type="button" class="toggle">${escapeHtml(t.show)}</button></div><button type="submit" class="btn">${escapeHtml(t.pwPageSubmit)}</button></form></main><script>(()=>{const i=document.getElementById("pw"),b=document.getElementById("tg");b.addEventListener("click",()=>{const p=i.type==="password";i.type=p?"text":"password";b.textContent=p?${JSON.stringify(t.hide)}:${JSON.stringify(t.show)};});})();</script></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><title>${escapeHtml(t.pwPageTitle)} · ${safeHost}/${safeSlug}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet"><style>*,*::before,*::after{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));background:#F7F6F2;color:#111111;font-family:Inter,"Noto Sans TC","PingFang TC",sans-serif}main{width:100%;max-width:390px;background:#FFF;border:1px solid #E5E3DC;border-radius:2px;padding:34px 26px 30px} .brand{display:inline-flex;align-items:center;gap:8px;font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:500;font-size:12px;letter-spacing:.06em;color:#6B6964;word-break:break-all}.dot{width:7px;height:7px;border-radius:999px;background:#1E40FF;flex-shrink:0}h1{margin:16px 0 6px;font-size:22px;font-weight:600;letter-spacing:-.02em}p{margin:0 0 20px;font-size:14px;line-height:1.6;color:#6B6964}.err{margin-bottom:14px;padding:10px 12px;border-radius:2px;background:#FFF;border:1px solid #E03A2B;color:#E03A2B;font-size:13px;font-weight:500}.pw-wrap{position:relative;margin-bottom:14px}input{width:100%;height:46px;padding:0 58px 0 14px;border:1px solid #E5E3DC;border-radius:2px;font:inherit;font-size:16px;background:#FFF;color:#111111}input:focus{outline:none;border-color:#1E40FF;box-shadow:0 0 0 3px rgba(30,64,255,.12)}.toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#6B6964;min-height:38px;padding:0 10px;border-radius:2px;font:inherit;font-size:13px;cursor:pointer}.toggle:hover{color:#111111;background:#F7F6F2}.btn{width:100%;min-height:46px;border:none;border-radius:2px;background:#111111;color:#FFF;font:inherit;font-size:15px;font-weight:600;cursor:pointer}.btn:hover{background:#000}</style></head><body><main><div class="brand"><span class="dot"></span>${safeHost}/${safeSlug}</div><h1>${escapeHtml(t.pwPageHeading)}</h1><p>${escapeHtml(t.pwPageDesc)}</p>${safeErr ? `<div class="err">${safeErr}</div>` : ""}<form method="POST" autocomplete="off"><div class="pw-wrap"><input id="pw" name="password" type="password" inputmode="text" placeholder="${escapeHtml(t.pwPlaceholder)}" maxlength="64" required autofocus><button id="tg" type="button" class="toggle">${escapeHtml(t.show)}</button></div><button type="submit" class="btn">${escapeHtml(t.pwPageSubmit)}</button></form></main><script>(()=>{const i=document.getElementById("pw"),b=document.getElementById("tg");b.addEventListener("click",()=>{const p=i.type==="password";i.type=p?"text":"password";b.textContent=p?${JSON.stringify(t.hide)}:${JSON.stringify(t.show)};});})();</script></body></html>`;
 }
 function renderMaskedFramePage({ targetUrl, title, hostDisplay, slug }) {
   const safeSrc = escapeHtml(targetUrl);
@@ -580,7 +585,29 @@ export default {
         return new Response(renderBlankRootPage(), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex, nofollow" } });
       }
       if (pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-      if (pathname === "/favicon.ico") return new Response(null, { status: 204 });
+      if (pathname === "/favicon.ico" || pathname === "/logo.png") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
+        const bytes = getLogoPngBytes();
+        return new Response(request.method === "HEAD" ? null : bytes, { status: 200, headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=604800", "X-Robots-Tag": "noindex, nofollow" } });
+      }
+      if (pathname === "/_remote/qr.js") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
+        return new Response(request.method === "HEAD" ? null : QR_CLIENT_SCRIPT, { status: 200, headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=604800", "X-Robots-Tag": "noindex, nofollow" } });
+      }
+      if (pathname === "/_remote/ws") {
+        const room = url.searchParams.get("room") || "";
+        if (!isValidRemoteRoomId(room)) return new Response("Invalid room ID", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+        if (!env.REMOTE_ROOM) return new Response("Remote unavailable", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+        const stub = env.REMOTE_ROOM.get(env.REMOTE_ROOM.idFromName(room));
+        return stub.fetch(request);
+      }
+      if (pathname === "/_remote" || pathname === "/_remote/") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
+        const room = url.searchParams.get("room") || "";
+        if (!isValidRemoteRoomId(room)) return new Response(renderNotFoundPage(false, env.DEFAULT_LANG), { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
+        const html = renderRemotePage({ roomId: room, defaultLang: env.DEFAULT_LANG });
+        return new Response(request.method === "HEAD" ? null : html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } });
+      }
       if (pathname === adminPrefix) {
         if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
         return new Response(null, { status: 302, headers: { Location: adminPrefix + "/" + url.search, "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });

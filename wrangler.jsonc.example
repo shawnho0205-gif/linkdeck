@@ -41,6 +41,21 @@
     }
   ],
 
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "REMOTE_ROOM",
+        "class_name": "RemoteRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1-remote-room",
+      "new_sqlite_classes": ["RemoteRoom"]
+    }
+  ],
+
   "triggers": {
     // Daily cleanup of expired links & files (UTC 19:00)
     "crons": ["0 19 * * *"]
