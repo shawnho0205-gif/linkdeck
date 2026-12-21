@@ -218,6 +218,33 @@ button { cursor: pointer; }
   transition: opacity 0.28s ease;
 }
 .book-frame.is-spread .book-spine { opacity: 1; }
+.book-frame.is-cover,
+.book-frame.is-back {
+  background: transparent;
+  box-shadow: none;
+}
+.book-frame.is-cover::before,
+.book-frame.is-back::after {
+  display: none;
+}
+.book-frame.is-cover .book-shadow {
+  left: 52%;
+  right: 3%;
+}
+.book-frame.is-back .book-shadow {
+  left: 3%;
+  right: 52%;
+}
+.book-frame.is-cover .stf__item.--right,
+.book-frame.is-back .stf__item.--left,
+.book-frame.is-cover .slide-page.--right,
+.book-frame.is-back .slide-page.--left {
+  box-shadow:
+    0 1px 0 #E7E4DC,
+    0 2px 0 #DDD9D0,
+    0 16px 36px rgba(17, 17, 17, 0.10),
+    0 36px 72px rgba(17, 17, 17, 0.08);
+}
 .book-host {
   position: relative;
   overflow: visible;
