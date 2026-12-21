@@ -111,9 +111,10 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .mode-head{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap}
 .mode-head svg{width:15px;height:15px;flex-shrink:0;color:var(--ink-muted)}
 .mode-sub{font-size:11px;color:var(--ink-muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.m-open,.m-dl,.m-flip,.m-html{background:var(--surface);border-color:var(--border)}
+.m-open,.m-dl{background:#FFFFFF;border-color:var(--border)}
+.m-flip,.m-html{background:#F3F2ED;border-color:var(--border)}
 .m-open .mode-head svg,.m-dl .mode-head svg,.m-flip .mode-head svg,.m-html .mode-head svg{color:var(--ink-muted)}
-.mode-option.selected{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.mode-option.selected{background:#FFFFFF;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .mode-option.selected .mode-head{color:var(--ink)}
 .mode-option.selected .mode-head svg{color:var(--accent)}
 
