@@ -1,6 +1,6 @@
 import { renderAdminPage } from "./adminPage.js";
 import { renderFlipbookPage } from "./flipbookPage.js";
-import { getDict, normalizeLang } from "./i18n.js";
+import { getDict, normalizeLang, resolveViewerLangFromRequest } from "./i18n.js";
 import { renderManifest, renderServiceWorker } from "./pwa.js";
 import { getPwaIconBytes } from "./pwaAssets.js";
 import { QR_CLIENT_SCRIPT } from "./qr.js";
@@ -518,7 +518,8 @@ async function serveUnlockedLink(request, env, ctx, link, slug, countClick) {
         downloadUrl,
         slug,
         hostDisplay: new URL(request.url).host,
-        defaultLang: env.DEFAULT_LANG
+        defaultLang: env.DEFAULT_LANG,
+        lang: resolveViewerLangFromRequest(request, env.DEFAULT_LANG)
       });
       return new Response(request.method === "HEAD" ? null : html, {
         status: 200,
@@ -558,7 +559,8 @@ async function serveUnlockedLink(request, env, ctx, link, slug, countClick) {
         downloadUrl,
         slug,
         hostDisplay: new URL(request.url).host,
-        defaultLang: env.DEFAULT_LANG
+        defaultLang: env.DEFAULT_LANG,
+        lang: resolveViewerLangFromRequest(request, env.DEFAULT_LANG)
       });
       return new Response(request.method === "HEAD" ? null : html, {
         status: 200,
@@ -605,7 +607,7 @@ export default {
         if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
         const room = url.searchParams.get("room") || "";
         if (!isValidRemoteRoomId(room)) return new Response(renderNotFoundPage(false, env.DEFAULT_LANG), { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
-        const html = renderRemotePage({ roomId: room, defaultLang: env.DEFAULT_LANG });
+        const html = renderRemotePage({ roomId: room, defaultLang: env.DEFAULT_LANG, lang: resolveViewerLangFromRequest(request, env.DEFAULT_LANG) });
         return new Response(request.method === "HEAD" ? null : html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } });
       }
       if (pathname === adminPrefix) {
