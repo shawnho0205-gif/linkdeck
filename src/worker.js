@@ -6,6 +6,7 @@ import { getPwaIconBytes } from "./pwaAssets.js";
 import { QR_CLIENT_SCRIPT } from "./qr.js";
 import { renderRemotePage } from "./remotePage.js";
 import { RemoteRoom, isValidRemoteRoomId } from "./remoteRoom.js";
+import { getLogoPngBytes } from "./logoAsset.js";
 
 export { RemoteRoom };
 
@@ -584,7 +585,11 @@ export default {
         return new Response(renderBlankRootPage(), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex, nofollow" } });
       }
       if (pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-      if (pathname === "/favicon.ico") return new Response(null, { status: 204 });
+      if (pathname === "/favicon.ico" || pathname === "/logo.png") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
+        const bytes = getLogoPngBytes();
+        return new Response(request.method === "HEAD" ? null : bytes, { status: 200, headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=604800", "X-Robots-Tag": "noindex, nofollow" } });
+      }
       if (pathname === "/_remote/qr.js") {
         if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
         return new Response(request.method === "HEAD" ? null : QR_CLIENT_SCRIPT, { status: 200, headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=604800", "X-Robots-Tag": "noindex, nofollow" } });

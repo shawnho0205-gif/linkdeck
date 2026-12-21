@@ -45,6 +45,8 @@ export function renderFlipbookPage({ title, filename, pdfUrl, downloadUrl, slug,
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>${safeTitle}</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -121,12 +123,14 @@ button { cursor: pointer; }
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
-.top-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--accent);
+.top-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  display: block;
   flex-shrink: 0;
+  object-fit: cover;
+  background: #000;
 }
 .top-title {
   font-size: 12px;
@@ -811,7 +815,7 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
 <div id="app" class="app">
   <header class="top-bar">
     <div class="top-pill" title="${safeFilename}">
-      <span class="top-dot"></span>
+      <img class="top-logo" src="/logo.png" width="24" height="24" alt="">
       <span class="top-title">${safeTitle}</span>
     </div>
     <div class="top-hint">${escapeHtml(t.fbHint)}</div>
