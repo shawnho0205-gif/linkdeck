@@ -124,13 +124,12 @@ button { cursor: pointer; }
   -webkit-backdrop-filter: blur(12px);
 }
 .top-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: 5px;
+  width: 26px;
+  height: 26px;
   display: block;
   flex-shrink: 0;
-  object-fit: cover;
-  background: #000;
+  object-fit: contain;
+  background: transparent;
 }
 .top-title {
   font-size: 12px;
@@ -795,6 +794,12 @@ html.ambient-dark .side-nav {
   color: #F4F3EF;
   border-color: rgba(255,255,255,.08);
 }
+html.ambient-dark .top-logo {
+  background: #F7F6F2;
+  padding: 3px;
+  border-radius: 4px;
+  box-sizing: content-box;
+}
 html.ambient-dark .tb-btn { color: #F4F3EF; }
 html.ambient-dark .tb-btn.active { background: #F4F3EF; color: #111111; }
 html.ambient-dark .page-input { color: #F4F3EF; }
@@ -815,7 +820,7 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
 <div id="app" class="app">
   <header class="top-bar">
     <div class="top-pill" title="${safeFilename}">
-      <img class="top-logo" src="/logo.png" width="24" height="24" alt="">
+      <img class="top-logo" src="/logo.png" width="26" height="26" alt="">
       <span class="top-title">${safeTitle}</span>
     </div>
     <div class="top-hint">${escapeHtml(t.fbHint)}</div>

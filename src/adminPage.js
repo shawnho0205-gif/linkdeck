@@ -51,7 +51,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lock-shell{min-height:100dvh;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 .lock-card{width:100%;max-width:390px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px 24px}
 .brand-mark{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:-.01em;color:var(--ink);min-width:0;white-space:nowrap}
-.brand-logo{width:24px;height:24px;border-radius:5px;display:block;flex-shrink:0;object-fit:cover;background:#000}
+.brand-logo{width:26px;height:26px;display:block;flex-shrink:0;object-fit:contain;background:transparent}
 .lock-card h1{margin:16px 0 6px;font-size:22px;font-weight:600}
 .lock-card p{margin:0 0 18px;font-size:13.5px;color:var(--ink-muted)}
 .password-wrap{position:relative;margin-bottom:14px}
@@ -218,7 +218,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   <section id="lockScreen" class="lock-shell ${authenticated ? "hidden" : ""}">
     <form id="loginForm" class="lock-card" autocomplete="off">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <div class="brand-mark"><img class="brand-logo" src="/logo.png" width="24" height="24" alt=""><span data-i18n="appName">${t.appName}</span></div>
+        <div class="brand-mark"><img class="brand-logo" src="/logo.png" width="26" height="26" alt=""><span data-i18n="appName">${t.appName}</span></div>
         <select id="lockLangSelect" class="lang-select" aria-label="Language">
           <option value="zh-TW">繁中</option><option value="en">EN</option><option value="ko">한국어</option>
         </select>
@@ -238,7 +238,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
     <header class="topbar">
       <div class="topbar-inner">
         <div class="topbar-meta">
-          <span class="brand-mark"><img class="brand-logo" src="/logo.png" width="24" height="24" alt=""><span data-i18n="appName">${t.appName}</span></span>
+          <span class="brand-mark"><img class="brand-logo" src="/logo.png" width="26" height="26" alt=""><span data-i18n="appName">${t.appName}</span></span>
           <span id="statPill" class="stat-pill" data-i18n="loading">${t.loading}</span>
         </div>
         <div class="topbar-actions">
