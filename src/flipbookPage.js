@@ -28,6 +28,12 @@ export function renderFlipbookPage({ title, filename, pdfUrl, downloadUrl, slug,
       errTitle: t.fbErrorTitle,
       errSub: t.fbErrorSub,
       noFs: t.fbNoFs,
+      remoteWait: t.fbRemoteWait,
+      remoteReady: t.fbRemoteReady,
+      remoteLinked: t.fbRemoteLinked,
+      remoteOn: t.fbRemoteOn,
+      remoteOff: t.fbRemoteOff,
+      remoteClosed: t.fbRemoteClosed,
     },
   }).replace(/</g, "\\u003c");
 
@@ -39,17 +45,23 @@ export function renderFlipbookPage({ title, filename, pdfUrl, downloadUrl, slug,
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>${safeTitle}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #111318;
-  --surface: rgba(20, 23, 30, 0.88);
-  --surface-solid: #181B23;
-  --border: rgba(255, 255, 255, 0.12);
-  --ink: #F4F4F5;
-  --ink-muted: #A1A1AA;
-  --accent: #3B82F6;
-  --accent-hover: #60A5FA;
-  --shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+  --paper: #F4F3EF;
+  --paper-hi: #F7F6F2;
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-solid: #FFFFFF;
+  --border: rgba(17, 17, 17, 0.08);
+  --line: #E5E3DC;
+  --ink: #111111;
+  --ink-muted: #6B6964;
+  --accent: #1E40FF;
+  --shadow: 0 1px 0 #E7E4DC, 0 2px 0 #DDD9D0, 0 18px 40px rgba(17,17,17,.10), 0 42px 90px rgba(17,17,17,.08);
+  --font: "Inter", "Noto Sans TC", "PingFang TC", "Apple SD Gothic Neo", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
@@ -58,12 +70,17 @@ html, body {
   width: 100%;
   height: 100dvh;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, #1C202B 0%, var(--bg) 72%);
+  background:
+    radial-gradient(ellipse at 50% 36%, #FFFFFF 0%, #F7F6F2 38%, var(--paper) 72%, #EEECE6 100%);
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Apple SD Gothic Neo", "Malgun Gothic", "Microsoft JhengHei", sans-serif;
+  font-family: var(--font);
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+}
+html.ambient-dark, html.ambient-dark body {
+  background: radial-gradient(ellipse at 50% 36%, #2A2A28 0%, #1A1A18 70%, #121211 100%);
+  color: #F4F3EF;
 }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -80,16 +97,16 @@ button { cursor: pointer; }
 
 .top-bar {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
+  top: max(16px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  right: max(18px, env(safe-area-inset-right));
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.28s ease, transform 0.28s ease;
 }
 .top-pill {
   pointer-events: auto;
@@ -97,37 +114,39 @@ button { cursor: pointer; }
   align-items: center;
   gap: 10px;
   max-width: min(560px, 78vw);
-  padding: 8px 14px;
-  border-radius: 999px;
+  padding: 7px 12px;
+  border-radius: 2px;
   background: var(--surface);
   border: 1px solid var(--border);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .top-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   background: var(--accent);
   flex-shrink: 0;
 }
 .top-title {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .top-hint {
   pointer-events: auto;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(20, 23, 30, 0.7);
+  padding: 6px 10px;
+  border-radius: 2px;
+  background: var(--surface);
   border: 1px solid var(--border);
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .08em;
   color: var(--ink-muted);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
 }
 
 .stage {
@@ -146,15 +165,59 @@ button { cursor: pointer; }
   will-change: transform;
   transition: transform 0.14s ease-out;
 }
-.zoom-layer.dragging {
-  transition: none;
+.zoom-layer.dragging { transition: none; }
+.book-shadow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -18px;
+  height: 42px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(17,17,17,.22) 0%, rgba(17,17,17,.08) 48%, transparent 74%);
+  filter: blur(10px);
+  pointer-events: none;
+  z-index: 0;
 }
 .book-frame {
   position: relative;
-  border-radius: 6px;
+  z-index: 1;
+  border-radius: 1px;
   box-shadow: var(--shadow);
-  background: #0D0F14;
+  background: #F7F4EC;
+  transition: transform 0.45s cubic-bezier(.22,1,.36,1);
 }
+.book-frame::before,
+.book-frame::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  pointer-events: none;
+  z-index: 4;
+}
+.book-frame::before {
+  left: 0;
+  background: linear-gradient(90deg, rgba(17,17,17,.10), rgba(17,17,17,.02) 55%, transparent);
+}
+.book-frame::after {
+  right: 0;
+  background: linear-gradient(270deg, rgba(17,17,17,.10), rgba(17,17,17,.02) 55%, transparent);
+}
+.book-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 28px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  background:
+    linear-gradient(90deg, rgba(17,17,17,0) 0%, rgba(17,17,17,.12) 34%, rgba(17,17,17,.28) 50%, rgba(17,17,17,.12) 66%, rgba(17,17,17,0) 100%);
+  transition: opacity 0.28s ease;
+}
+.book-frame.is-spread .book-spine { opacity: 1; }
 .book-host {
   position: relative;
   overflow: visible;
@@ -187,14 +250,14 @@ button { cursor: pointer; }
   position: absolute;
   pointer-events: auto;
   display: block;
-  border-radius: 4px;
+  border-radius: 2px;
   cursor: pointer;
   background: transparent;
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 .pdf-link:hover {
-  background: rgba(59, 130, 246, 0.16);
-  box-shadow: inset 0 0 0 1.5px rgba(59, 130, 246, 0.55);
+  background: rgba(30, 64, 255, 0.10);
+  box-shadow: inset 0 0 0 1px rgba(30, 64, 255, 0.45);
 }
 .pdf-link.is-video::after {
   content: "▶";
@@ -204,12 +267,12 @@ button { cursor: pointer; }
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: rgba(24, 24, 27, 0.78);
+  background: rgba(17, 17, 17, 0.82);
   color: #FFF;
   font-size: 10px;
   display: grid;
   place-items: center;
-  opacity: 0.75;
+  opacity: 0.8;
   pointer-events: none;
 }
 .pdf-link.is-video:hover::after {
@@ -220,16 +283,14 @@ button { cursor: pointer; }
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: rgba(0, 0, 0, 0.84);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(17, 17, 17, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: none;
   place-items: center;
   padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
 }
-.video-modal.open {
-  display: grid;
-}
+.video-modal.open { display: grid; }
 .video-box {
   width: min(960px, 94vw);
   display: flex;
@@ -243,23 +304,24 @@ button { cursor: pointer; }
   gap: 10px;
 }
 .video-ext {
-  color: #93C5FD;
-  font-size: 13px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
   text-decoration: none;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+  background: #FFF;
 }
-.video-ext:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
+.video-ext:hover { border-color: var(--ink); }
 .video-stage {
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #000;
-  border-radius: 14px;
+  background: #111111;
+  border-radius: 2px;
   overflow: hidden;
-  box-shadow: var(--shadow);
-  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgba(17,17,17,.22);
+  border: 1px solid #111111;
 }
 .video-stage iframe, .video-stage video {
   width: 100%;
@@ -272,16 +334,15 @@ button { cursor: pointer; }
   inset: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #F4F4F5 0%, #E4E4E7 100%);
-  color: #71717A;
-  font-size: 13px;
+  background: #F7F6F2;
+  color: var(--ink-muted);
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 500;
   pointer-events: none;
   transition: opacity 0.18s ease;
 }
-.slide-placeholder.ready {
-  opacity: 0;
-}
+.slide-placeholder.ready { opacity: 0; }
 
 .pan-overlay {
   position: fixed;
@@ -290,37 +351,30 @@ button { cursor: pointer; }
   display: none;
   cursor: grab;
 }
-.pan-overlay.active {
-  display: block;
-}
-.pan-overlay.grabbing {
-  cursor: grabbing;
-}
+.pan-overlay.active { display: block; }
+.pan-overlay.grabbing { cursor: grabbing; }
 
 .side-nav {
   position: fixed;
   top: 50%;
   transform: translateY(-50%);
   z-index: 25;
-  width: 46px;
-  height: 76px;
-  border-radius: 14px;
+  width: 40px;
+  height: 64px;
+  border-radius: 2px;
   border: 1px solid var(--border);
-  background: rgba(20, 23, 30, 0.62);
+  background: var(--surface);
   color: var(--ink);
   display: grid;
   place-items: center;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: opacity 0.25s ease, background-color 0.15s ease, transform 0.15s ease;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  transition: opacity 0.25s ease, background-color 0.15s ease;
 }
-.side-nav:hover:not(:disabled) {
-  background: rgba(34, 39, 50, 0.92);
-}
-.side-nav:disabled {
-  opacity: 0.18 !important;
-  cursor: default;
-}
+.app:hover .side-nav, .side-nav:focus-visible { opacity: 1; }
+.side-nav:hover:not(:disabled) { background: #FFFFFF; }
+.side-nav:disabled { opacity: 0 !important; cursor: default; }
 .side-nav.prev { left: max(14px, env(safe-area-inset-left)); }
 .side-nav.next { right: max(14px, env(safe-area-inset-right)); }
 
@@ -332,89 +386,90 @@ button { cursor: pointer; }
   z-index: 35;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 7px 10px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background: rgba(255,255,255,.78);
+  border: 1px solid rgba(17,17,17,0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(17,17,17,.06);
   max-width: calc(100vw - 24px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.28s ease, transform 0.28s ease;
 }
 .tb-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
-  min-width: 36px;
-  padding: 0 9px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 8px;
   border: none;
-  border-radius: 10px;
+  border-radius: 2px;
   background: transparent;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   text-decoration: none;
   transition: background-color 0.14s ease, color 0.14s ease;
   white-space: nowrap;
 }
-.tb-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
-}
-.tb-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
+.tb-btn:hover:not(:disabled) { background: rgba(17,17,17,.05); }
+.tb-btn:disabled { opacity: 0.32; cursor: default; }
 .tb-btn.active {
-  background: rgba(59, 130, 246, 0.26);
-  color: #93C5FD;
+  background: #111111;
+  color: #FFFFFF;
 }
 .tb-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  stroke-width: 1.6;
 }
 .tb-sep {
   width: 1px;
-  height: 20px;
-  background: var(--border);
-  margin: 0 3px;
+  height: 16px;
+  background: var(--line);
+  margin: 0 4px;
   flex-shrink: 0;
 }
 .page-jump {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 0 4px;
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .08em;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 .page-input {
-  width: 44px;
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
+  width: 36px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
   color: var(--ink);
   text-align: center;
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .08em;
   font-variant-numeric: tabular-nums;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 .page-input:focus {
   outline: none;
   border-color: var(--accent);
-  background: rgba(255, 255, 255, 0.14);
+  background: #FFFFFF;
 }
 .zoom-readout {
-  min-width: 48px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .04em;
   color: var(--ink-muted);
 }
 
@@ -425,7 +480,7 @@ button { cursor: pointer; }
 }
 .ui-hidden .toolbar {
   opacity: 0;
-  transform: translateX(-50%) translateY(14px);
+  transform: translateX(-50%) translateY(16px);
   pointer-events: none;
 }
 .ui-hidden .side-nav {
@@ -437,7 +492,7 @@ button { cursor: pointer; }
   position: fixed;
   inset: 0;
   z-index: 45;
-  background: rgba(0, 0, 0, 0.48);
+  background: rgba(17, 17, 17, 0.18);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
@@ -452,32 +507,31 @@ button { cursor: pointer; }
   left: 0;
   bottom: 0;
   z-index: 50;
-  width: min(330px, 86vw);
-  background: rgba(20, 23, 30, 0.96);
-  border-right: 1px solid var(--border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  width: min(320px, 86vw);
+  background: rgba(255,255,255,.94);
+  border-right: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   display: flex;
   flex-direction: column;
   transform: translateX(-100%);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.thumb-drawer.open {
-  transform: translateX(0);
-}
+.thumb-drawer.open { transform: translateX(0); }
 .drawer-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 16px 16px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .drawer-title {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
 }
 .drawer-count {
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
   color: var(--ink-muted);
   margin-left: 8px;
   font-weight: 500;
@@ -496,25 +550,22 @@ button { cursor: pointer; }
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  border-radius: 12px;
-  border: 1.5px solid transparent;
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: var(--paper-hi);
   text-align: left;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
-.thumb-card:hover {
-  background: rgba(255, 255, 255, 0.09);
-}
+.thumb-card:hover { border-color: var(--line); }
 .thumb-card.active {
   border-color: var(--accent);
-  background: rgba(59, 130, 246, 0.16);
+  background: #FFFFFF;
 }
 .thumb-box {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 6px;
+  border-radius: 1px;
   overflow: hidden;
-  background: #27272A;
+  background: #EEECE6;
   display: grid;
   place-items: center;
 }
@@ -525,15 +576,16 @@ button { cursor: pointer; }
   display: block;
 }
 .thumb-label {
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
   color: var(--ink-muted);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 .thumb-card.active .thumb-label {
-  color: #BFDBFE;
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .loader-overlay {
@@ -542,7 +594,7 @@ button { cursor: pointer; }
   z-index: 60;
   display: grid;
   place-items: center;
-  background: var(--bg);
+  background: var(--paper);
   padding: 24px;
   transition: opacity 0.25s ease;
 }
@@ -555,17 +607,16 @@ button { cursor: pointer; }
   max-width: 360px;
   text-align: center;
   padding: 28px 24px;
-  border-radius: 18px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  border-radius: 2px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
 }
 .spinner {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   margin: 0 auto 14px;
   border-radius: 999px;
-  border: 3px solid rgba(255, 255, 255, 0.14);
+  border: 1.5px solid var(--line);
   border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
 }
@@ -589,9 +640,9 @@ button { cursor: pointer; }
 .loader-actions.show { display: flex; }
 .loader-btn {
   padding: 8px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--accent);
+  border-radius: 2px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
   color: #FFF;
   font-size: 13px;
   font-weight: 600;
@@ -605,10 +656,9 @@ button { cursor: pointer; }
   transform: translateX(-50%) translateY(-6px);
   z-index: 55;
   padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(20, 23, 30, 0.92);
-  border: 1px solid var(--border);
-  color: var(--ink);
+  border-radius: 2px;
+  background: #111111;
+  color: #FFFFFF;
   font-size: 12px;
   font-weight: 500;
   opacity: 0;
@@ -620,11 +670,112 @@ button { cursor: pointer; }
   transform: translateX(-50%) translateY(0);
 }
 
+.remote-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #1E40FF;
+  display: none;
+}
+.tb-btn.remote-on .remote-dot { display: inline-block; }
+.remote-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(17, 17, 17, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: none;
+  place-items: center;
+  padding: 20px;
+}
+.remote-modal.open { display: grid; }
+.remote-card {
+  width: min(360px, 92vw);
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 22px 20px 18px;
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(17,17,17,.12);
+}
+.remote-card h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.remote-card p { margin: 0 0 14px; font-size: 12.5px; color: var(--ink-muted); line-height: 1.55; }
+.remote-qr {
+  width: 210px;
+  height: 210px;
+  margin: 0 auto 14px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+}
+.remote-qr svg { width: 100%; height: 100%; display: block; }
+.remote-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .04em;
+  padding: 5px 10px;
+  border-radius: 2px;
+  background: var(--paper-hi);
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+  margin-bottom: 14px;
+}
+.remote-status.ok { color: var(--ink); border-color: var(--accent); }
+.remote-actions { display: flex; gap: 8px; justify-content: center; }
+.remote-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.remote-btn:hover { border-color: var(--ink); }
+.remote-btn.danger { color: #E03A2B; border-color: rgba(224, 58, 43, 0.35); }
+.blackout-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #111111;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 24px;
+}
+.blackout-overlay.active { opacity: 1; pointer-events: auto; cursor: pointer; }
+.blackout-hint { font-family: var(--mono); font-size: 11px; color: rgba(255, 255, 255, 0.28); letter-spacing: 0.08em; }
+
+html.ambient-dark .toolbar,
+html.ambient-dark .top-pill,
+html.ambient-dark .top-hint,
+html.ambient-dark .side-nav {
+  background: rgba(24,24,22,.78);
+  color: #F4F3EF;
+  border-color: rgba(255,255,255,.08);
+}
+html.ambient-dark .tb-btn { color: #F4F3EF; }
+html.ambient-dark .tb-btn.active { background: #F4F3EF; color: #111111; }
+html.ambient-dark .page-input { color: #F4F3EF; }
+html.ambient-dark .thumb-drawer { background: rgba(24,24,22,.96); color: #F4F3EF; }
+html.ambient-dark .remote-card,
+html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
+
 @media (max-width: 768px) {
   .top-hint, .side-nav, .tb-label { display: none; }
   .toolbar { gap: 2px; padding: 6px 8px; }
   .tb-btn { min-width: 44px; height: 44px; padding: 0 8px; }
-  .page-input { width: 44px; height: 36px; font-size: 16px; }
+  .page-input { width: 40px; height: 36px; font-size: 16px; }
   .zoom-readout { display: none; }
 }
 </style>
@@ -642,6 +793,8 @@ button { cursor: pointer; }
   <main id="stage" class="stage">
     <div id="zoomLayer" class="zoom-layer">
       <div id="bookFrame" class="book-frame">
+        <div class="book-shadow" aria-hidden="true"></div>
+        <div class="book-spine" aria-hidden="true"></div>
         <div id="bookHost" class="book-host"></div>
       </div>
     </div>
@@ -683,8 +836,16 @@ button { cursor: pointer; }
     </button>
     <span class="tb-sep"></span>
     <button id="spreadBtn" type="button" class="tb-btn" style="display:none" title="單頁 / 雙頁切換" aria-label="單頁或雙頁切換">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
       <span id="spreadLabel" class="tb-label">雙頁</span>
+    </button>
+    <button id="remoteBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbRemote)} (R)" aria-label="${escapeHtml(t.fbRemote)}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="1.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      <span class="tb-label">${escapeHtml(t.fbRemote)}</span>
+      <span class="remote-dot"></span>
+    </button>
+    <button id="ambientBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbAmbient)}" aria-label="${escapeHtml(t.fbAmbient)}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
     </button>
     <button id="fsBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbFs)} (F)" aria-label="${escapeHtml(t.fbFs)}">
       <svg id="fsIconEnter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -707,6 +868,23 @@ button { cursor: pointer; }
     </div>
     <div id="drawerGrid" class="drawer-grid"></div>
   </aside>
+
+  <div id="remoteModal" class="remote-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.fbRemoteTitle)}">
+    <div class="remote-card">
+      <h3>${escapeHtml(t.fbRemoteTitle)}</h3>
+      <p>${escapeHtml(t.fbRemoteDesc)}</p>
+      <div id="remoteQr" class="remote-qr"></div>
+      <div id="remoteStatus" class="remote-status">${escapeHtml(t.fbRemoteWait)}</div>
+      <div class="remote-actions">
+        <button id="remoteDisconnectBtn" type="button" class="remote-btn danger">${escapeHtml(t.fbRemoteDisconnect)}</button>
+        <button id="remoteCloseBtn" type="button" class="remote-btn">${escapeHtml(t.fbRemoteHide)}</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="blackoutOverlay" class="blackout-overlay" aria-label="Blackout">
+    <div class="blackout-hint">${escapeHtml(t.fbBlackoutHint)}</div>
+  </div>
 
   <div id="loaderOverlay" class="loader-overlay">
     <div class="loader-card">
@@ -734,6 +912,7 @@ button { cursor: pointer; }
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 
+<script src="/_remote/qr.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
 <script type="module">
 import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
@@ -778,6 +957,14 @@ const videoModal = $("videoModal");
 const videoStage = $("videoStage");
 const videoExtLink = $("videoExtLink");
 const videoCloseBtn = $("videoCloseBtn");
+const remoteBtn = $("remoteBtn");
+const remoteModal = $("remoteModal");
+const remoteQr = $("remoteQr");
+const remoteStatus = $("remoteStatus");
+const remoteDisconnectBtn = $("remoteDisconnectBtn");
+const remoteCloseBtn = $("remoteCloseBtn");
+const blackoutOverlay = $("blackoutOverlay");
+const ambientBtn = $("ambientBtn");
 
 function parseVideoUrl(raw) {
   try {
@@ -888,8 +1075,8 @@ function updateSpreadBtn() {
 function computeBookSize() {
   const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
   const isMobile = window.innerWidth <= 720;
-  const padX = isFs ? 24 : (isMobile ? 16 : 132);
-  const padY = isFs ? 28 : (isMobile ? 112 : 126);
+  const padX = isFs ? 24 : (isMobile ? 16 : 148);
+  const padY = isFs ? 36 : (isMobile ? 124 : 148);
   const availW = Math.max(260, window.innerWidth - padX);
   const availH = Math.max(180, window.innerHeight - padY);
   const twoUp = canUseSpread() && spreadMode;
@@ -938,9 +1125,28 @@ function resetZoom() {
   applyZoom();
 }
 
+function padPage(n) {
+  return String(Math.max(0, Number(n) || 0)).padStart(2, "0");
+}
+
+function updateBookPresentation() {
+  const twoUp = canUseSpread() && spreadMode;
+  const last = Math.max(0, totalPages - 1);
+  const coverAlone = twoUp && currentPage === 0;
+  const backAlone = twoUp && currentPage === last && totalPages % 2 === 0;
+  bookFrame.classList.toggle("is-spread", twoUp && !coverAlone && !backAlone);
+  bookFrame.classList.toggle("is-cover", coverAlone);
+  bookFrame.classList.toggle("is-back", backAlone);
+  if (coverAlone) bookFrame.style.transform = "translateX(" + (-pageW / 2) + "px)";
+  else if (backAlone) bookFrame.style.transform = "translateX(" + (pageW / 2) + "px)";
+  else bookFrame.style.transform = "";
+}
+
 function updateNavUi() {
-  pageInput.value = String(currentPage + 1);
-  pageTotalEl.textContent = String(totalPages);
+  pageInput.value = padPage(currentPage + 1);
+  pageTotalEl.textContent = padPage(totalPages);
+  updateBookPresentation();
+  if (typeof sendRemoteState === "function") sendRemoteState();
   const atStart = currentPage <= 0;
   const atEnd = currentPage >= totalPages - 1;
   prevBtn.disabled = atStart;
@@ -1109,7 +1315,19 @@ function mountFlipbook(startPage = 0, force = false) {
     pageFlip = null;
   }
   // Recreate a fresh host node inside bookFrame because StPageFlip.destroy() detaches its container
-  bookFrame.innerHTML = "";
+  bookFrame.querySelectorAll(".book-host, .stf__parent, .stf__wrapper").forEach((n) => n.remove());
+  if (!bookFrame.querySelector(".book-shadow")) {
+    const sh = document.createElement("div");
+    sh.className = "book-shadow";
+    sh.setAttribute("aria-hidden", "true");
+    bookFrame.appendChild(sh);
+  }
+  if (!bookFrame.querySelector(".book-spine")) {
+    const sp = document.createElement("div");
+    sp.className = "book-spine";
+    sp.setAttribute("aria-hidden", "true");
+    bookFrame.appendChild(sp);
+  }
   bookHost = document.createElement("div");
   bookHost.id = "bookHost";
   bookHost.className = "book-host";
@@ -1141,6 +1359,7 @@ function mountFlipbook(startPage = 0, force = false) {
       currentPage = Number(e.data) || 0;
       updateNavUi();
       ensureWindowRendered(currentPage);
+      updateBookPresentation();
     });
   } else {
     // Fallback if StPageFlip CDN fails
@@ -1152,6 +1371,7 @@ function mountFlipbook(startPage = 0, force = false) {
   }
   currentPage = startPage;
   updateNavUi();
+  updateBookPresentation();
   return ensureWindowRendered(currentPage);
 }
 
@@ -1179,7 +1399,7 @@ function goToPage(targetIdx) {
   const idx = Math.max(0, Math.min(totalPages - 1, targetIdx));
   if (zoom > 1) resetZoom();
   if (idx === currentPage) {
-    pageInput.value = String(currentPage + 1);
+    pageInput.value = padPage(currentPage + 1);
     return;
   }
   if (pageFlip) {
@@ -1286,6 +1506,139 @@ async function toggleFullscreen() {
   }
 }
 
+let remoteRoomId = null;
+let remoteWs = null;
+let remotePingTimer = null;
+let remoteReconnTimer = null;
+let remoteCtrls = 0;
+let blackoutOn = false;
+
+function genRoomId() {
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (b) => chars[b % chars.length]).join("");
+}
+
+function sendRemoteState() {
+  if (!remoteWs || remoteWs.readyState !== 1) return;
+  try {
+    remoteWs.send(JSON.stringify({
+      type: "state",
+      page: currentPage + 1,
+      total: totalPages,
+      title: CFG.title,
+      blackout: blackoutOn
+    }));
+  } catch {}
+}
+
+function setBlackout(next) {
+  blackoutOn = Boolean(next);
+  blackoutOverlay.classList.toggle("active", blackoutOn);
+  sendRemoteState();
+}
+
+function updateRemoteStatusUi() {
+  remoteBtn.classList.toggle("remote-on", remoteCtrls > 0);
+  if (remoteCtrls > 0) {
+    remoteStatus.textContent = CFG.i18n.remoteLinked.replace("{n}", String(remoteCtrls));
+    remoteStatus.classList.add("ok");
+  } else if (remoteWs && remoteWs.readyState === 1) {
+    remoteStatus.textContent = CFG.i18n.remoteWait;
+    remoteStatus.classList.remove("ok");
+  } else {
+    remoteStatus.textContent = CFG.i18n.remoteReady;
+    remoteStatus.classList.remove("ok");
+  }
+}
+
+function connectRemoteHost() {
+  if (!remoteRoomId) return;
+  clearTimeout(remoteReconnTimer);
+  if (remoteWs && remoteWs.readyState <= 1) return;
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  remoteWs = new WebSocket(proto + "//" + location.host + "/_remote/ws?room=" + encodeURIComponent(remoteRoomId) + "&role=host");
+  updateRemoteStatusUi();
+  remoteWs.addEventListener("open", () => {
+    updateRemoteStatusUi();
+    sendRemoteState();
+    clearInterval(remotePingTimer);
+    remotePingTimer = setInterval(() => {
+      if (remoteWs && remoteWs.readyState === 1) remoteWs.send(JSON.stringify({ type: "ping" }));
+    }, 25000);
+  });
+  remoteWs.addEventListener("message", (ev) => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.type === "sync_req") {
+      sendRemoteState();
+    } else if (d.type === "peers") {
+      const prev = remoteCtrls;
+      remoteCtrls = Number(d.ctrls) || 0;
+      updateRemoteStatusUi();
+      if (remoteCtrls > prev) {
+        remoteModal.classList.remove("open");
+        showToast(CFG.i18n.remoteOn);
+        sendRemoteState();
+      } else if (prev > 0 && remoteCtrls === 0) {
+        showToast(CFG.i18n.remoteOff);
+      }
+    } else if (d.type === "cmd") {
+      if (d.action === "next") { if (blackoutOn) setBlackout(false); goToPage(currentPage + 1); }
+      else if (d.action === "prev") { if (blackoutOn) setBlackout(false); goToPage(currentPage - 1); }
+      else if (d.action === "first") { if (blackoutOn) setBlackout(false); goToPage(0); }
+      else if (d.action === "last") { if (blackoutOn) setBlackout(false); goToPage(totalPages - 1); }
+      else if (d.action === "goto" && Number.isFinite(Number(d.page))) {
+        if (blackoutOn) setBlackout(false);
+        goToPage(Number(d.page) - 1);
+      } else if (d.action === "blackout") {
+        setBlackout(!blackoutOn);
+      } else if (d.action === "fullscreen") {
+        toggleFullscreen();
+      }
+    }
+  });
+  remoteWs.addEventListener("close", () => {
+    clearInterval(remotePingTimer);
+    if (remoteRoomId) remoteReconnTimer = setTimeout(connectRemoteHost, 2500);
+  });
+  remoteWs.addEventListener("error", () => { try { remoteWs.close(); } catch {} });
+}
+
+function openRemoteModal() {
+  if (!remoteRoomId) remoteRoomId = genRoomId();
+  const remoteUrl = location.origin + "/_remote?room=" + encodeURIComponent(remoteRoomId);
+  const qrApi = window.linkdeckQr || window.kr7Qr;
+  if (qrApi) remoteQr.innerHTML = qrApi.toSvg(remoteUrl, { margin: 2, fg: "#111111", bg: "#FFFFFF", ecLevel: "M" });
+  else remoteQr.textContent = remoteUrl;
+  remoteModal.classList.add("open");
+  connectRemoteHost();
+  showUi(true);
+}
+
+function disconnectRemote() {
+  remoteRoomId = null;
+  remoteCtrls = 0;
+  clearInterval(remotePingTimer);
+  clearTimeout(remoteReconnTimer);
+  if (remoteWs) { try { remoteWs.close(); } catch {} remoteWs = null; }
+  remoteBtn.classList.remove("remote-on");
+  remoteModal.classList.remove("open");
+  showToast(CFG.i18n.remoteClosed);
+}
+
+remoteBtn.addEventListener("click", openRemoteModal);
+remoteCloseBtn.addEventListener("click", () => { remoteModal.classList.remove("open"); showUi(); });
+remoteModal.addEventListener("click", (e) => { if (e.target === remoteModal) { remoteModal.classList.remove("open"); showUi(); } });
+remoteDisconnectBtn.addEventListener("click", disconnectRemote);
+blackoutOverlay.addEventListener("click", () => setBlackout(false));
+ambientBtn.addEventListener("click", () => {
+  document.documentElement.classList.toggle("ambient-dark");
+  ambientBtn.classList.toggle("active", document.documentElement.classList.contains("ambient-dark"));
+  showUi();
+});
+
 // Button bindings
 prevBtn.addEventListener("click", () => { goPrev(); showUi(); });
 nextBtn.addEventListener("click", () => { goNext(); showUi(); });
@@ -1311,10 +1664,10 @@ pageInput.addEventListener("keydown", (e) => {
     e.preventDefault();
     const n = parseInt(pageInput.value, 10);
     if (Number.isFinite(n)) goToPage(n - 1);
-    else pageInput.value = String(currentPage + 1);
+    else pageInput.value = padPage(currentPage + 1);
     pageInput.blur();
   } else if (e.key === "Escape") {
-    pageInput.value = String(currentPage + 1);
+    pageInput.value = padPage(currentPage + 1);
     pageInput.blur();
   }
 });
@@ -1323,7 +1676,7 @@ pageInput.addEventListener("blur", () => {
   if (Number.isFinite(n) && n >= 1 && n <= totalPages && n - 1 !== currentPage) {
     goToPage(n - 1);
   } else {
-    pageInput.value = String(currentPage + 1);
+    pageInput.value = padPage(currentPage + 1);
   }
   showUi();
 });
@@ -1367,9 +1720,11 @@ document.addEventListener("keydown", (e) => {
   if (document.activeElement === pageInput) return;
   if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
     e.preventDefault();
+    if (blackoutOn) setBlackout(false);
     goNext();
   } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
     e.preventDefault();
+    if (blackoutOn) setBlackout(false);
     goPrev();
   } else if (e.key === "Home") {
     e.preventDefault();
@@ -1383,6 +1738,12 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "g" || e.key === "G") {
     e.preventDefault();
     toggleDrawer();
+  } else if (e.key === "r" || e.key === "R") {
+    e.preventDefault();
+    openRemoteModal();
+  } else if (e.key === "b" || e.key === "B") {
+    e.preventDefault();
+    setBlackout(!blackoutOn);
   } else if (e.key === "+" || e.key === "=") {
     e.preventDefault();
     zoom = Math.min(3, zoom + 0.25);
@@ -1398,7 +1759,9 @@ document.addEventListener("keydown", (e) => {
     resetZoom();
     showUi();
   } else if (e.key === "Escape") {
-    if (videoModal.classList.contains("open")) closeVideoLightbox();
+    if (blackoutOn) setBlackout(false);
+    else if (remoteModal.classList.contains("open")) remoteModal.classList.remove("open");
+    else if (videoModal.classList.contains("open")) closeVideoLightbox();
     else if (thumbDrawer.classList.contains("open")) closeDrawer();
     else if (zoom > 1) resetZoom();
   }

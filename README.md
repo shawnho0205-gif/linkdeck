@@ -56,6 +56,7 @@ cp wrangler.jsonc.example wrangler.jsonc
 ```
 Edit `wrangler.jsonc`:
 - Replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` and `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
+- Keep the `REMOTE_ROOM` Durable Object binding so phone remotes can sync over WebSocket.
 - Change `ADMIN_PATH` from `"admin"` to a private path only you know (e.g. `"my-desk-89"`).
 - Optionally set `DEFAULT_LANG` to `"zh-TW"`, `"en"`, or `"ko"`.
 - *(Optional)* If you own a domain on Cloudflare, uncomment `routes` and set `"workers_dev": false`.

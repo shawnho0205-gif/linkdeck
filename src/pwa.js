@@ -12,8 +12,8 @@ export function renderManifest({ adminPath, origin }) {
       scope: `${base}/`,
       display: "standalone",
       orientation: "portrait-primary",
-      background_color: "#F6F5F1",
-      theme_color: "#1E40AF",
+      background_color: "#F7F6F2",
+      theme_color: "#111111",
       lang: "zh-Hant",
       icons: [
         {
@@ -60,11 +60,11 @@ const OFFLINE_HTML = \`<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>目前離線</title>
 <style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#F6F5F1;color:#18181B;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC",sans-serif}
-  main{max-width:380px;width:100%;background:#FFF;border:1px solid #E5E3DC;border-radius:16px;padding:32px 24px;text-align:center;box-shadow:0 8px 28px rgba(24,24,27,.06)}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#F7F6F2;color:#111111;font-family:Inter,"Noto Sans TC","PingFang TC",sans-serif}
+  main{max-width:380px;width:100%;background:#FFF;border:1px solid #E5E3DC;border-radius:2px;padding:32px 24px;text-align:center}
   h1{margin:0 0 8px;font-size:20px}
-  p{margin:0 0 20px;font-size:14px;color:#5C5B57;line-height:1.6}
-  button{height:40px;padding:0 18px;border:none;border-radius:10px;background:#1E40AF;color:#FFF;font-size:14px;font-weight:600;cursor:pointer}
+  p{margin:0 0 20px;font-size:14px;color:#6B6964;line-height:1.6}
+  button{height:40px;padding:0 18px;border:none;border-radius:2px;background:#111111;color:#FFF;font-size:14px;font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
