@@ -82,7 +82,7 @@ const VIEWER_I18N_KEYS = [
   "remoteDraw", "remotePen", "remoteHighlighter", "remoteEraser", "remoteUndo", "remoteClear",
   "remoteExitDraw", "remoteDrawPad", "remoteDrawTools", "remoteDrawColors",
   "remoteColorVermilion", "remoteColorCobalt", "remoteColorInk", "remoteColorYellow", "remoteColorGreen",
-  "fbClearDraw"
+  "fbClearDraw", "fbDownloadNotes", "fbDownloadNotesOrig", "fbDownloadNotesBusy", "fbDownloadNotesFail"
 ];
 
 export function getViewerI18nBundle() {
@@ -295,6 +295,10 @@ export const I18N = {
     fbRemoteOff: "手機遙控已離線",
     fbRemoteClosed: "已中斷手機遙控",
     fbClearDraw: "清除筆跡",
+    fbDownloadNotes: "下載含筆記 PDF",
+    fbDownloadNotesOrig: "尚無筆記，已改下載原始 PDF",
+    fbDownloadNotesBusy: "正在匯出含筆記 PDF...",
+    fbDownloadNotesFail: "無法匯出含筆記 PDF",
     fbBlackout: "黑屏",
     fbBlackoutHint: "黑屏中 · 點擊畫面或按 B / 手機黑屏鍵恢復",
     fbPan: "拖曳移動放大畫面",
@@ -538,6 +542,10 @@ export const I18N = {
     fbRemoteOff: "Phone remote disconnected",
     fbRemoteClosed: "Phone remote closed",
     fbClearDraw: "Clear ink",
+    fbDownloadNotes: "Download PDF with Notes",
+    fbDownloadNotesOrig: "No notes yet, downloaded the original PDF",
+    fbDownloadNotesBusy: "Exporting PDF with notes...",
+    fbDownloadNotesFail: "Could not export PDF with notes",
     fbBlackout: "Blackout",
     fbBlackoutHint: "Blackout · tap the screen or press B / phone blackout to restore",
     fbPan: "Drag to pan the zoomed page",
@@ -780,6 +788,10 @@ export const I18N = {
     fbRemoteOff: "휴대폰 리모컨 연결이 끊어졌습니다",
     fbRemoteClosed: "휴대폰 리모컨을 종료했습니다",
     fbClearDraw: "필기 지우기",
+    fbDownloadNotes: "필기 포함 PDF 다운로드",
+    fbDownloadNotesOrig: "필기가 없어 원본 PDF를 다운로드했습니다",
+    fbDownloadNotesBusy: "필기 포함 PDF를 내보내는 중...",
+    fbDownloadNotesFail: "필기 포함 PDF를 내보낼 수 없습니다",
     fbBlackout: "블랙아웃",
     fbBlackoutHint: "블랙아웃 · 화면을 누르거나 B / 휴대폰 블랙아웃으로 복귀",
     fbPan: "확대한 화면을 드래그하여 이동",

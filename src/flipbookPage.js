@@ -981,6 +981,10 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <span class="tb-label" data-i18n="fbDownload">${escapeHtml(t.fbDownload)}</span>
     </a>
+    <button id="downloadNotesBtn" type="button" class="tb-btn" data-i18n-title="fbDownloadNotes" data-i18n-aria="fbDownloadNotes" title="${escapeHtml(t.fbDownloadNotes)}" aria-label="${escapeHtml(t.fbDownloadNotes)}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 17h5"/></svg>
+      <span class="tb-label" data-i18n="fbDownloadNotes">${escapeHtml(t.fbDownloadNotes)}</span>
+    </button>
   </nav>
 
   <div id="drawerBackdrop" class="drawer-backdrop"></div>
@@ -1189,6 +1193,7 @@ const blackoutOverlay = $("blackoutOverlay");
 const ambientBtn = $("ambientBtn");
 const drawOverlay = $("drawOverlay");
 const clearDrawBtn = $("clearDrawBtn");
+const downloadNotesBtn = $("downloadNotesBtn");
 
 function parseVideoUrl(raw) {
   try {
@@ -1376,15 +1381,12 @@ function updateBookPresentation() {
   else bookFrame.style.transform = "";
 }
 
-let lastInkPage = -1;
+let lastViewKey = "";
 function updateNavUi() {
   pageInput.value = padPage(currentPage + 1);
   pageTotalEl.textContent = padPage(totalPages);
   updateBookPresentation();
-  if (lastInkPage !== currentPage) {
-    lastInkPage = currentPage;
-    if (typeof clearLiveDrawings === "function") clearLiveDrawings(false);
-  }
+  if (typeof syncNotesForCurrentView === "function") syncNotesForCurrentView();
   if (typeof sendRemoteState === "function") sendRemoteState();
   if (typeof layoutDrawOverlay === "function") layoutDrawOverlay();
   const atStart = currentPage <= 0;
@@ -1779,6 +1781,22 @@ function visibleStageAspect() {
   return r.height > 0 ? r.width / r.height : (bookH > 0 ? bookW / bookH : 16 / 9);
 }
 
+function visiblePageIndices() {
+  const twoUp = canUseSpread() && spreadMode;
+  const last = Math.max(0, totalPages - 1);
+  if (!twoUp) return [currentPage];
+  if (currentPage === 0) return [0];
+  if (currentPage === last && totalPages % 2 === 0) return [last];
+  const left = currentPage;
+  const right = Math.min(last, currentPage + 1);
+  return left === right ? [left] : [left, right];
+}
+
+function currentViewKey() {
+  const spread = canUseSpread() && spreadMode && visiblePageIndices().length > 1;
+  return (spread ? "spread:" : "single:") + currentPage;
+}
+
 function sendRemoteState() {
   if (!remoteWs || remoteWs.readyState !== 1) return;
   try {
@@ -1788,14 +1806,57 @@ function sendRemoteState() {
       total: totalPages,
       title: CFG.title,
       blackout: blackoutOn,
-      aspect: visibleStageAspect()
+      aspect: visibleStageAspect(),
+      viewKey: currentViewKey(),
+      spread: visiblePageIndices().length > 1,
+      pages: visiblePageIndices()
+    }));
+  } catch {}
+}
+
+function sendDrawSync() {
+  if (!remoteWs || remoteWs.readyState !== 1) return;
+  try {
+    remoteWs.send(JSON.stringify({
+      type: "draw_sync",
+      viewKey: currentViewKey(),
+      strokes: drawStrokes
     }));
   } catch {}
 }
 
 let drawStrokes = [];
 let liveDrawStroke = null;
+let pageNotes = {};
 const drawOffscreen = document.createElement("canvas");
+
+function cloneStrokes(list) {
+  return (list || []).map((stroke) => ({
+    id: stroke.id,
+    tool: stroke.tool,
+    color: stroke.color,
+    width: stroke.width,
+    alpha: stroke.alpha,
+    viewKey: stroke.viewKey,
+    points: (stroke.points || []).map((pt) => ({ x: pt.x, y: pt.y }))
+  }));
+}
+function rememberCurrentNotes() {
+  pageNotes[currentViewKey()] = cloneStrokes(drawStrokes);
+}
+function syncNotesForCurrentView() {
+  const key = currentViewKey();
+  if (lastViewKey && lastViewKey !== key) {
+    pageNotes[lastViewKey] = cloneStrokes(drawStrokes);
+    liveDrawStroke = null;
+  }
+  if (lastViewKey !== key) {
+    lastViewKey = key;
+    drawStrokes = cloneStrokes(pageNotes[key] || []);
+    liveDrawStroke = null;
+    redrawDrawOverlay();
+  }
+}
 
 function toolWidth(tool) {
   return tool === "highlighter" ? 0.022 : tool === "eraser" ? 0.034 : 0.0045;
@@ -1895,21 +1956,47 @@ function layoutDrawOverlay() {
 function clearLiveDrawings(broadcast) {
   drawStrokes = [];
   liveDrawStroke = null;
+  pageNotes[currentViewKey()] = [];
   redrawDrawOverlay();
   if (broadcast && remoteWs && remoteWs.readyState === 1) {
-    try { remoteWs.send(JSON.stringify({ type: "draw_clear" })); } catch {}
+    try { remoteWs.send(JSON.stringify({ type: "draw_clear", viewKey: currentViewKey() })); } catch {}
   }
 }
 function applyRemoteDraw(d) {
   if (!d || typeof d !== "object") return;
+  const viewKey = typeof d.viewKey === "string" ? d.viewKey : currentViewKey();
+  if (d.type === "draw_sync") {
+    pageNotes[viewKey] = cloneStrokes(d.strokes || []);
+    if (viewKey === currentViewKey()) {
+      drawStrokes = cloneStrokes(pageNotes[viewKey]);
+      liveDrawStroke = null;
+      redrawDrawOverlay();
+    }
+    return;
+  }
+  if (viewKey !== currentViewKey() && d.type !== "draw_clear" && d.type !== "draw_undo") {
+    const bucket = pageNotes[viewKey] || [];
+    if (d.type === "draw_end" && liveDrawStroke && liveDrawStroke.id === d.id) {
+      bucket.push(liveDrawStroke);
+      pageNotes[viewKey] = bucket;
+      liveDrawStroke = null;
+    }
+    return;
+  }
   if (d.type === "draw_clear") {
-    clearLiveDrawings(false);
+    if (!d.viewKey || d.viewKey === currentViewKey()) clearLiveDrawings(false);
+    else pageNotes[d.viewKey] = [];
     return;
   }
   if (d.type === "draw_undo") {
-    drawStrokes.pop();
-    liveDrawStroke = null;
-    redrawDrawOverlay();
+    if (!d.viewKey || d.viewKey === currentViewKey()) {
+      drawStrokes.pop();
+      liveDrawStroke = null;
+      rememberCurrentNotes();
+      redrawDrawOverlay();
+    } else if (pageNotes[d.viewKey]) {
+      pageNotes[d.viewKey].pop();
+    }
     return;
   }
   if (d.type === "draw_start") {
@@ -1919,6 +2006,7 @@ function applyRemoteDraw(d) {
       color: d.color || "#E03A2B",
       width: d.width,
       alpha: d.alpha,
+      viewKey,
       points: [{ x: Number(d.x) || 0, y: Number(d.y) || 0 }]
     };
     layoutDrawOverlay();
@@ -1935,6 +2023,7 @@ function applyRemoteDraw(d) {
     }
     drawStrokes.push(liveDrawStroke);
     liveDrawStroke = null;
+    rememberCurrentNotes();
     redrawDrawOverlay();
   }
 }
@@ -1979,6 +2068,7 @@ function connectRemoteHost() {
     try { d = JSON.parse(ev.data); } catch { return; }
     if (d.type === "sync_req") {
       sendRemoteState();
+      sendDrawSync();
     } else if (d.type === "peers") {
       const prev = remoteCtrls;
       remoteCtrls = Number(d.ctrls) || 0;
@@ -1987,6 +2077,7 @@ function connectRemoteHost() {
         remoteModal.classList.remove("open");
         showToast(t("fbRemoteOn"));
         sendRemoteState();
+        sendDrawSync();
       } else if (prev > 0 && remoteCtrls === 0) {
         showToast(t("fbRemoteOff"));
       }
@@ -2033,11 +2124,134 @@ function disconnectRemote() {
   if (remoteWs) { try { remoteWs.close(); } catch {} remoteWs = null; }
   remoteBtn.classList.remove("remote-on");
   remoteModal.classList.remove("open");
-  clearLiveDrawings(false);
   showToast(t("fbRemoteClosed"));
 }
 
 clearDrawBtn.addEventListener("click", () => { clearLiveDrawings(true); showUi(); });
+
+function notesHaveInk() {
+  rememberCurrentNotes();
+  return Object.values(pageNotes).some((strokes) => Array.isArray(strokes) && strokes.length);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function loadPdfLib() {
+  if (window.PDFLib && window.PDFLib.PDFDocument) return window.PDFLib;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("pdf-lib"));
+    document.head.appendChild(script);
+  });
+  if (!window.PDFLib || !window.PDFLib.PDFDocument) throw new Error("pdf-lib");
+  return window.PDFLib;
+}
+
+function renderNotesCanvas(strokes, aspect) {
+  const cssW = 1800;
+  const cssH = Math.max(1, Math.round(cssW / Math.max(0.2, aspect || 1)));
+  const dpr = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const stroke of strokes || []) paintStroke(ctx, stroke, cssW, cssH, dpr);
+  return canvas;
+}
+
+function canvasToPngBytes(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(async (blob) => {
+      if (!blob) return reject(new Error("png"));
+      resolve(new Uint8Array(await blob.arrayBuffer()));
+    }, "image/png");
+  });
+}
+
+function cropCanvas(src, sx, sy, sw, sh) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(sw));
+  canvas.height = Math.max(1, Math.round(sh));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function noteRecordPages(viewKey) {
+  const [mode, raw] = String(viewKey || "").split(":");
+  const page = Math.max(0, Number(raw) || 0);
+  const last = Math.max(0, totalPages - 1);
+  if (mode !== "spread") return [Math.min(last, page)];
+  if (page === 0) return [0];
+  if (page === last && totalPages % 2 === 0) return [last];
+  const right = Math.min(last, page + 1);
+  return page === right ? [page] : [page, right];
+}
+
+async function stampCanvasOnPage(pdfDoc, PDFLib, pageIndex, canvas) {
+  const page = pdfDoc.getPage(pageIndex);
+  if (!page) return;
+  const png = await pdfDoc.embedPng(await canvasToPngBytes(canvas));
+  const { width, height } = page.getSize();
+  page.drawImage(png, { x: 0, y: 0, width, height });
+}
+
+async function downloadAnnotatedPdf() {
+  if (!downloadNotesBtn) return;
+  downloadNotesBtn.disabled = true;
+  showToast(t("fbDownloadNotesBusy"));
+  try {
+    rememberCurrentNotes();
+    const filenameBase = (CFG.filename || "slides.pdf").replace(/\.pdf$/i, "");
+    if (!notesHaveInk()) {
+      const res = await fetch(CFG.pdfUrl);
+      if (!res.ok) throw new Error("pdf");
+      downloadBlob(await res.blob(), filenameBase + ".pdf");
+      showToast(t("fbDownloadNotesOrig"));
+      return;
+    }
+    const PDFLib = await loadPdfLib();
+    const src = await fetch(CFG.pdfUrl);
+    if (!src.ok) throw new Error("pdf");
+    const pdfDoc = await PDFLib.PDFDocument.load(await src.arrayBuffer());
+    const pageAspect = aspectRatio > 0 ? aspectRatio : 16 / 9;
+    for (const [viewKey, strokes] of Object.entries(pageNotes)) {
+      if (!Array.isArray(strokes) || !strokes.length) continue;
+      const pages = noteRecordPages(viewKey).filter((idx) => idx >= 0 && idx < pdfDoc.getPageCount());
+      if (!pages.length) continue;
+      const spread = viewKey.startsWith("spread:") && pages.length > 1;
+      const canvas = renderNotesCanvas(strokes, spread ? pageAspect * 2 : pageAspect);
+      if (!spread) {
+        await stampCanvasOnPage(pdfDoc, PDFLib, pages[0], canvas);
+      } else {
+        const half = canvas.width / 2;
+        await stampCanvasOnPage(pdfDoc, PDFLib, pages[0], cropCanvas(canvas, 0, 0, half, canvas.height));
+        await stampCanvasOnPage(pdfDoc, PDFLib, pages[1], cropCanvas(canvas, half, 0, canvas.width - half, canvas.height));
+      }
+    }
+    const bytes = await pdfDoc.save();
+    downloadBlob(new Blob([bytes], { type: "application/pdf" }), filenameBase + "-notes.pdf");
+  } catch (err) {
+    console.error("annotated pdf export failed", err);
+    showToast(t("fbDownloadNotesFail"));
+  } finally {
+    downloadNotesBtn.disabled = false;
+  }
+}
+
+downloadNotesBtn.addEventListener("click", () => { downloadAnnotatedPdf(); showUi(); });
 remoteBtn.addEventListener("click", openRemoteModal);
 remoteCloseBtn.addEventListener("click", () => { remoteModal.classList.remove("open"); showUi(); });
 remoteModal.addEventListener("click", (e) => { if (e.target === remoteModal) { remoteModal.classList.remove("open"); showUi(); } });

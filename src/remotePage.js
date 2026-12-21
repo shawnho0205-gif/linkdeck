@@ -280,7 +280,10 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   let lastStatusKey="remoteConnecting";
   let titleLocked=false;
   let lastPage=null;
+  let lastViewKey="";
+  let currentViewKey="single:0";
   let stageAspect=16/9;
+  let pageNotes={};
   let drawMode=false;
   let drawTool="pen";
   let penColor="#E03A2B";
@@ -467,8 +470,21 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     for(const stroke of strokes)paintStroke(ctx,stroke,cssW,cssH,dpr);
     if(liveStroke)paintStroke(ctx,liveStroke,cssW,cssH,dpr);
   }
+  function cloneStrokes(list){
+    return (list||[]).map(s=>({id:s.id,tool:s.tool,color:s.color,width:s.width,alpha:s.alpha,viewKey:s.viewKey,points:(s.points||[]).map(p=>({x:p.x,y:p.y}))}));
+  }
+  function rememberCurrentNotes(){
+    if(currentViewKey)pageNotes[currentViewKey]=cloneStrokes(strokes);
+  }
+  function loadNotesForView(viewKey){
+    currentViewKey=viewKey||currentViewKey;
+    strokes=cloneStrokes(pageNotes[currentViewKey]||[]);
+    liveStroke=null;pendingPts=[];drawing=false;
+    redrawPad();
+  }
   function clearLocalDrawings(){
     strokes=[];liveStroke=null;pendingPts=[];drawing=false;
+    if(currentViewKey)pageNotes[currentViewKey]=[];
     redrawPad();
   }
   function syncToolUi(){
@@ -499,7 +515,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     if(!force && now-lastFlush<20)return;
     const pts=pendingPts.splice(0,pendingPts.length).map(p=>[p.x,p.y]);
     lastFlush=now;
-    sendRaw({type:"draw_move",id:liveStroke.id,pts});
+    sendRaw({type:"draw_move",id:liveStroke.id,pts,viewKey:liveStroke.viewKey||currentViewKey});
   }
   function scheduleFlush(){
     if(flushTimer)return;
@@ -521,7 +537,8 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       points:[pt]
     };
     pendingPts=[];
-    sendRaw({type:"draw_start",id:liveStroke.id,x:pt.x,y:pt.y,color:liveStroke.color,tool:liveStroke.tool,width:liveStroke.width,alpha:liveStroke.alpha});
+    liveStroke.viewKey=currentViewKey;
+    sendRaw({type:"draw_start",id:liveStroke.id,x:pt.x,y:pt.y,color:liveStroke.color,tool:liveStroke.tool,width:liveStroke.width,alpha:liveStroke.alpha,viewKey:currentViewKey});
     redrawPad();
   });
   padCanvas.addEventListener("pointermove",ev=>{
@@ -544,9 +561,10 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       if(!last||last.x!==pt.x||last.y!==pt.y){liveStroke.points.push(pt);pendingPts.push(pt);}
     }
     flushMoves(true);
-    sendRaw({type:"draw_end",id:liveStroke.id,x:pt?pt.x:undefined,y:pt?pt.y:undefined});
+    sendRaw({type:"draw_end",id:liveStroke.id,x:pt?pt.x:undefined,y:pt?pt.y:undefined,viewKey:liveStroke.viewKey||currentViewKey});
     strokes.push(liveStroke);
     liveStroke=null;drawing=false;pendingPts=[];
+    rememberCurrentNotes();
     redrawPad();
   }
   padCanvas.addEventListener("pointerup",endStroke);
@@ -572,13 +590,14 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     vib();
     if(liveStroke){liveStroke=null;drawing=false;pendingPts=[];}
     else strokes.pop();
-    sendRaw({type:"draw_undo"});
+    rememberCurrentNotes();
+    sendRaw({type:"draw_undo",viewKey:currentViewKey});
     redrawPad();
   });
   $("clearBtn").addEventListener("click",()=>{
     vib();
     clearLocalDrawings();
-    sendRaw({type:"draw_clear"});
+    sendRaw({type:"draw_clear",viewKey:currentViewKey});
   });
   $("exitDrawBtn").addEventListener("click",()=>setDrawMode(false));
   $("drawToggleBtn").addEventListener("click",()=>setDrawMode(!drawMode));
@@ -587,21 +606,41 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   window.addEventListener("resize",()=>{if(drawMode)layoutPad();});
 
   function applyRemoteDraw(d){
-    if(d.type==="draw_clear"){clearLocalDrawings();return;}
-    if(d.type==="draw_undo"){strokes.pop();liveStroke=null;redrawPad();return;}
+    const viewKey=d.viewKey||currentViewKey;
+    if(d.type==="draw_sync"){
+      pageNotes[viewKey]=cloneStrokes(d.strokes||[]);
+      if(viewKey===currentViewKey)loadNotesForView(viewKey);
+      return;
+    }
+    if(d.type==="draw_clear"){
+      pageNotes[viewKey]=[];
+      if(viewKey===currentViewKey)clearLocalDrawings();
+      return;
+    }
+    if(d.type==="draw_undo"){
+      if(viewKey===currentViewKey){strokes.pop();liveStroke=null;rememberCurrentNotes();redrawPad();}
+      else if(pageNotes[viewKey])pageNotes[viewKey].pop();
+      return;
+    }
     if(d.type==="draw_start"){
-      liveStroke={id:d.id,tool:d.tool||"pen",color:d.color||"#E03A2B",width:d.width,alpha:d.alpha,points:[{x:d.x,y:d.y}]};
-      redrawPad();
+      liveStroke={id:d.id,tool:d.tool||"pen",color:d.color||"#E03A2B",width:d.width,alpha:d.alpha,viewKey,points:[{x:d.x,y:d.y}]};
+      if(viewKey===currentViewKey)redrawPad();
       return;
     }
     if(d.type==="draw_move" && liveStroke && liveStroke.id===d.id && Array.isArray(d.pts)){
       for(const pt of d.pts)liveStroke.points.push({x:pt[0],y:pt[1]});
-      redrawPad();
+      if((liveStroke.viewKey||currentViewKey)===currentViewKey)redrawPad();
       return;
     }
     if(d.type==="draw_end" && liveStroke && liveStroke.id===d.id){
       if(Number.isFinite(d.x)&&Number.isFinite(d.y))liveStroke.points.push({x:d.x,y:d.y});
-      strokes.push(liveStroke);liveStroke=null;redrawPad();
+      const key=liveStroke.viewKey||viewKey;
+      const bucket=pageNotes[key]||[];
+      bucket.push(liveStroke);
+      pageNotes[key]=bucket;
+      if(key===currentViewKey)strokes=cloneStrokes(bucket);
+      liveStroke=null;
+      redrawPad();
     }
   }
 
@@ -621,7 +660,14 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       if(d.type==="state"){
         if(d.title){titleLocked=true;docTitle.textContent=d.title;}
         const page=Number(d.page)||1;
-        if(lastPage!=null && lastPage!==page)clearLocalDrawings();
+        const viewKey=typeof d.viewKey==="string"&&d.viewKey?d.viewKey:("single:"+(page-1));
+        if(lastViewKey && lastViewKey!==viewKey){
+          rememberCurrentNotes();
+          loadNotesForView(viewKey);
+        }else{
+          currentViewKey=viewKey;
+        }
+        lastViewKey=viewKey;
         lastPage=page;
         curPage.textContent=pad(page);
         total=Number(d.total)||0;
