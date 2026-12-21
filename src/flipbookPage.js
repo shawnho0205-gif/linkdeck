@@ -1,4 +1,4 @@
-import { getDict, normalizeLang } from "./i18n.js";
+import { getDict, getViewerI18nBundle, resolveViewerLang, viewerLangBootScript, VIEWER_LANG_KEY } from "./i18n.js";
 
 function escapeHtml(s) {
   return String(s ?? "")
@@ -8,33 +8,23 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
-export function renderFlipbookPage({ title, filename, pdfUrl, downloadUrl, slug, hostDisplay, defaultLang = "zh-TW" }) {
-  const lang = normalizeLang(defaultLang);
+export function renderFlipbookPage({ title, filename, pdfUrl, downloadUrl, slug, hostDisplay, defaultLang = "zh-TW", lang: requestedLang } = {}) {
+  const lang = resolveViewerLang({ queryLang: requestedLang, fallback: defaultLang });
   const t = getDict(lang);
   const displayTitle = title || filename || `${hostDisplay}/${slug}`;
   const safeTitle = escapeHtml(displayTitle);
   const safeFilename = escapeHtml(filename || `${slug}.pdf`);
   const safeDownloadUrl = escapeHtml(downloadUrl);
+  const i18nBundle = getViewerI18nBundle();
   const configJson = JSON.stringify({
     pdfUrl,
     downloadUrl,
     title: displayTitle,
     filename: filename || `${slug}.pdf`,
-    i18n: {
-      drawerCount: t.fbDrawerCount,
-      pageLabel: t.fbPageLabel,
-      downloading: t.fbDownloading,
-      rendering: t.fbRendering,
-      errTitle: t.fbErrorTitle,
-      errSub: t.fbErrorSub,
-      noFs: t.fbNoFs,
-      remoteWait: t.fbRemoteWait,
-      remoteReady: t.fbRemoteReady,
-      remoteLinked: t.fbRemoteLinked,
-      remoteOn: t.fbRemoteOn,
-      remoteOff: t.fbRemoteOff,
-      remoteClosed: t.fbRemoteClosed,
-    },
+    lang,
+    langKey: VIEWER_LANG_KEY,
+    i18nBundle,
+    i18n: i18nBundle[lang],
   }).replace(/</g, "\\u003c");
 
   return `<!doctype html>
@@ -45,11 +35,12 @@ export function renderFlipbookPage({ title, filename, pdfUrl, downloadUrl, slug,
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>${safeTitle}</title>
+<script>${viewerLangBootScript(lang)}</script>
 <link rel="icon" type="image/png" href="/logo.png">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root {
   --paper: #F4F3EF;
@@ -62,7 +53,7 @@ export function renderFlipbookPage({ title, filename, pdfUrl, downloadUrl, slug,
   --ink-muted: #6B6964;
   --accent: #1E40FF;
   --shadow: 0 1px 0 #E7E4DC, 0 2px 0 #DDD9D0, 0 18px 40px rgba(17,17,17,.10), 0 42px 90px rgba(17,17,17,.08);
-  --font: "Inter", "Noto Sans TC", "PingFang TC", "Apple SD Gothic Neo", sans-serif;
+  --font: "Inter", "Noto Sans TC", "Noto Sans KR", "PingFang TC", "Apple SD Gothic Neo", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -110,12 +101,13 @@ button { cursor: pointer; }
   pointer-events: none;
   transition: opacity 0.28s ease, transform 0.28s ease;
 }
-.top-pill {
+  .top-pill {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  max-width: min(560px, 78vw);
+  max-width: min(420px, 42vw);
+  min-width: 0;
   padding: 7px 12px;
   border-radius: 2px;
   background: var(--surface);
@@ -139,6 +131,15 @@ button { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.top-tools {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: min(640px, 62vw);
+}
 .top-hint {
   pointer-events: auto;
   padding: 6px 10px;
@@ -150,6 +151,52 @@ button { cursor: pointer; }
   letter-spacing: .08em;
   color: var(--ink-muted);
   backdrop-filter: blur(12px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.lang-switch {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0;
+  padding: 3px 4px;
+  border-radius: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.lang-switch button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .08em;
+  line-height: 1;
+  padding: 5px 6px;
+  border-radius: 1px;
+  min-width: 0;
+}
+.lang-switch button:hover { color: var(--ink); }
+.lang-switch button.active {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lang-sep {
+  color: var(--ink-muted);
+  opacity: .45;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 0 1px;
+  user-select: none;
 }
 
 .stage {
@@ -789,11 +836,17 @@ button { cursor: pointer; }
 html.ambient-dark .toolbar,
 html.ambient-dark .top-pill,
 html.ambient-dark .top-hint,
+html.ambient-dark .lang-switch,
 html.ambient-dark .side-nav {
   background: rgba(24,24,22,.78);
   color: #F4F3EF;
   border-color: rgba(255,255,255,.08);
 }
+html.ambient-dark .lang-switch button { color: rgba(244,243,239,.62); }
+html.ambient-dark .lang-switch button:hover { color: #F4F3EF; }
+html.ambient-dark .lang-switch button.active { color: #8EA2FF; }
+html.ambient-dark .lang-sep { color: rgba(244,243,239,.45); }
+html.ambient-dark .top-hint { color: rgba(244,243,239,.62); }
 html.ambient-dark .top-logo {
   background: #F7F6F2;
   padding: 3px;
@@ -809,10 +862,20 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
 
 @media (max-width: 768px) {
   .top-hint, .side-nav, .tb-label { display: none; }
-  .toolbar { gap: 2px; padding: 6px 8px; }
-  .tb-btn { min-width: 44px; height: 44px; padding: 0 8px; }
+  .top-tools { max-width: none; }
+  .top-pill { max-width: min(560px, calc(100vw - 132px)); }
+  .toolbar {
+    gap: 2px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .tb-btn { min-width: 40px; height: 44px; padding: 0 6px; }
   .page-input { width: 40px; height: 36px; font-size: 16px; }
   .zoom-readout { display: none; }
+  .lang-switch button { padding: 8px 7px; font-size: 11px; }
 }
 </style>
 </head>
@@ -823,7 +886,16 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
       <img class="top-logo" src="/logo.png" width="26" height="26" alt="">
       <span class="top-title">${safeTitle}</span>
     </div>
-    <div class="top-hint">${escapeHtml(t.fbHint)}</div>
+    <div class="top-tools">
+      <div class="top-hint" data-i18n="fbHint">${escapeHtml(t.fbHint)}</div>
+      <div class="lang-switch" role="group" data-i18n-aria="fbLang" aria-label="${escapeHtml(t.fbLang)}">
+        <button type="button" data-lang="zh-TW" aria-pressed="${lang === "zh-TW" ? "true" : "false"}">繁</button>
+        <span class="lang-sep" aria-hidden="true">·</span>
+        <button type="button" data-lang="en" aria-pressed="${lang === "en" ? "true" : "false"}">EN</button>
+        <span class="lang-sep" aria-hidden="true">·</span>
+        <button type="button" data-lang="ko" aria-pressed="${lang === "ko" ? "true" : "false"}">한</button>
+      </div>
+    </div>
   </header>
 
   <main id="stage" class="stage">
@@ -836,108 +908,108 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
     </div>
   </main>
 
-  <div id="panOverlay" class="pan-overlay" aria-label="拖曳移動放大畫面"></div>
+  <div id="panOverlay" class="pan-overlay" data-i18n-aria="fbPan" aria-label="${escapeHtml(t.fbPan)}"></div>
 
-  <button id="sidePrevBtn" type="button" class="side-nav prev" title="上一頁 (←)" aria-label="上一頁">
+  <button id="sidePrevBtn" type="button" class="side-nav prev" data-i18n-title="fbPrev" data-i18n-title-suffix=" (←)" data-i18n-aria="fbPrev" title="${escapeHtml(t.fbPrev)} (←)" aria-label="${escapeHtml(t.fbPrev)}">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
   </button>
-  <button id="sideNextBtn" type="button" class="side-nav next" title="下一頁 (→)" aria-label="下一頁">
+  <button id="sideNextBtn" type="button" class="side-nav next" data-i18n-title="fbNext" data-i18n-title-suffix=" (→)" data-i18n-aria="fbNext" title="${escapeHtml(t.fbNext)} (→)" aria-label="${escapeHtml(t.fbNext)}">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
   </button>
 
   <nav id="toolbar" class="toolbar" aria-label="Controls">
-    <button id="thumbBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbToc)} (G)" aria-label="${escapeHtml(t.fbToc)}">
+    <button id="thumbBtn" type="button" class="tb-btn" data-i18n-title="fbToc" data-i18n-title-suffix=" (G)" data-i18n-aria="fbToc" title="${escapeHtml(t.fbToc)} (G)" aria-label="${escapeHtml(t.fbToc)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-      <span class="tb-label">${escapeHtml(t.fbToc)}</span>
+      <span class="tb-label" data-i18n="fbToc">${escapeHtml(t.fbToc)}</span>
     </button>
     <span class="tb-sep"></span>
-    <button id="prevBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbPrev)} (←)" aria-label="${escapeHtml(t.fbPrev)}">
+    <button id="prevBtn" type="button" class="tb-btn" data-i18n-title="fbPrev" data-i18n-title-suffix=" (←)" data-i18n-aria="fbPrev" title="${escapeHtml(t.fbPrev)} (←)" aria-label="${escapeHtml(t.fbPrev)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
     <div class="page-jump">
-      <input id="pageInput" class="page-input" type="text" inputmode="numeric" value="1" aria-label="Page">
+      <input id="pageInput" class="page-input" type="text" inputmode="numeric" value="1" data-i18n-aria="fbPageAria" aria-label="${escapeHtml(t.fbPageAria)}">
       <span>/</span>
       <span id="pageTotal">-</span>
     </div>
-    <button id="nextBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbNext)} (→)" aria-label="${escapeHtml(t.fbNext)}">
+    <button id="nextBtn" type="button" class="tb-btn" data-i18n-title="fbNext" data-i18n-title-suffix=" (→)" data-i18n-aria="fbNext" title="${escapeHtml(t.fbNext)} (→)" aria-label="${escapeHtml(t.fbNext)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
     <span class="tb-sep"></span>
-    <button id="zoomOutBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbZoomOut)} (-)" aria-label="${escapeHtml(t.fbZoomOut)}">
+    <button id="zoomOutBtn" type="button" class="tb-btn" data-i18n-title="fbZoomOut" data-i18n-title-suffix=" (-)" data-i18n-aria="fbZoomOut" title="${escapeHtml(t.fbZoomOut)} (-)" aria-label="${escapeHtml(t.fbZoomOut)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
     </button>
-    <button id="zoomResetBtn" type="button" class="tb-btn zoom-readout" title="${escapeHtml(t.fbZoomReset)} (0)" aria-label="${escapeHtml(t.fbZoomReset)}">100%</button>
-    <button id="zoomInBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbZoomIn)} (+)" aria-label="${escapeHtml(t.fbZoomIn)}">
+    <button id="zoomResetBtn" type="button" class="tb-btn zoom-readout" data-i18n-title="fbZoomReset" data-i18n-title-suffix=" (0)" data-i18n-aria="fbZoomReset" title="${escapeHtml(t.fbZoomReset)} (0)" aria-label="${escapeHtml(t.fbZoomReset)}">100%</button>
+    <button id="zoomInBtn" type="button" class="tb-btn" data-i18n-title="fbZoomIn" data-i18n-title-suffix=" (+)" data-i18n-aria="fbZoomIn" title="${escapeHtml(t.fbZoomIn)} (+)" aria-label="${escapeHtml(t.fbZoomIn)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
     </button>
     <span class="tb-sep"></span>
-    <button id="spreadBtn" type="button" class="tb-btn" style="display:none" title="單頁 / 雙頁切換" aria-label="單頁或雙頁切換">
+    <button id="spreadBtn" type="button" class="tb-btn" style="display:none" data-i18n-title="fbSpreadToggle" data-i18n-aria="fbSpreadToggle" title="${escapeHtml(t.fbSpreadToggle)}" aria-label="${escapeHtml(t.fbSpreadToggle)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-      <span id="spreadLabel" class="tb-label">雙頁</span>
+      <span id="spreadLabel" class="tb-label">${escapeHtml(t.fbSpread)}</span>
     </button>
-    <button id="remoteBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbRemote)} (R)" aria-label="${escapeHtml(t.fbRemote)}">
+    <button id="remoteBtn" type="button" class="tb-btn" data-i18n-title="fbRemote" data-i18n-title-suffix=" (R)" data-i18n-aria="fbRemote" title="${escapeHtml(t.fbRemote)} (R)" aria-label="${escapeHtml(t.fbRemote)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="1.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-      <span class="tb-label">${escapeHtml(t.fbRemote)}</span>
+      <span class="tb-label" data-i18n="fbRemote">${escapeHtml(t.fbRemote)}</span>
       <span class="remote-dot"></span>
     </button>
-    <button id="ambientBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbAmbient)}" aria-label="${escapeHtml(t.fbAmbient)}">
+    <button id="ambientBtn" type="button" class="tb-btn" data-i18n-title="fbThemeToDark" data-i18n-aria="fbThemeToDark" title="${escapeHtml(t.fbThemeToDark)}" aria-label="${escapeHtml(t.fbThemeToDark)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
     </button>
-    <button id="fsBtn" type="button" class="tb-btn" title="${escapeHtml(t.fbFs)} (F)" aria-label="${escapeHtml(t.fbFs)}">
+    <button id="fsBtn" type="button" class="tb-btn" data-i18n-title="fbFs" data-i18n-title-suffix=" (F)" data-i18n-aria="fbFs" title="${escapeHtml(t.fbFs)} (F)" aria-label="${escapeHtml(t.fbFs)}">
       <svg id="fsIconEnter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
       <svg id="fsIconExit" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-      <span class="tb-label">${escapeHtml(t.fbFs)}</span>
+      <span class="tb-label" data-i18n="fbFs">${escapeHtml(t.fbFs)}</span>
     </button>
-    <a id="downloadBtn" class="tb-btn" href="${safeDownloadUrl}" download="${safeFilename}" title="${escapeHtml(t.fbDownloadOrig)}" aria-label="${escapeHtml(t.fbDownload)}">
+    <a id="downloadBtn" class="tb-btn" href="${safeDownloadUrl}" download="${safeFilename}" data-i18n-title="fbDownloadOrig" data-i18n-aria="fbDownload" title="${escapeHtml(t.fbDownloadOrig)}" aria-label="${escapeHtml(t.fbDownload)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      <span class="tb-label">${escapeHtml(t.fbDownload)}</span>
+      <span class="tb-label" data-i18n="fbDownload">${escapeHtml(t.fbDownload)}</span>
     </a>
   </nav>
 
   <div id="drawerBackdrop" class="drawer-backdrop"></div>
-  <aside id="thumbDrawer" class="thumb-drawer" aria-label="${escapeHtml(t.fbDrawerTitle)}">
+  <aside id="thumbDrawer" class="thumb-drawer" data-i18n-aria="fbDrawerTitle" aria-label="${escapeHtml(t.fbDrawerTitle)}">
     <div class="drawer-header">
-      <div><span class="drawer-title">${escapeHtml(t.fbDrawerTitle)}</span><span id="drawerCount" class="drawer-count"></span></div>
-      <button id="drawerCloseBtn" type="button" class="tb-btn" aria-label="Close">
+      <div><span class="drawer-title" data-i18n="fbDrawerTitle">${escapeHtml(t.fbDrawerTitle)}</span><span id="drawerCount" class="drawer-count"></span></div>
+      <button id="drawerCloseBtn" type="button" class="tb-btn" data-i18n-aria="close" aria-label="${escapeHtml(t.close)}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div id="drawerGrid" class="drawer-grid"></div>
   </aside>
 
-  <div id="remoteModal" class="remote-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.fbRemoteTitle)}">
+  <div id="remoteModal" class="remote-modal" role="dialog" aria-modal="true" data-i18n-aria="fbRemoteTitle" aria-label="${escapeHtml(t.fbRemoteTitle)}">
     <div class="remote-card">
-      <h3>${escapeHtml(t.fbRemoteTitle)}</h3>
-      <p>${escapeHtml(t.fbRemoteDesc)}</p>
+      <h3 data-i18n="fbRemoteTitle">${escapeHtml(t.fbRemoteTitle)}</h3>
+      <p data-i18n="fbRemoteDesc">${escapeHtml(t.fbRemoteDesc)}</p>
       <div id="remoteQr" class="remote-qr"></div>
       <div id="remoteStatus" class="remote-status">${escapeHtml(t.fbRemoteWait)}</div>
       <div class="remote-actions">
-        <button id="remoteDisconnectBtn" type="button" class="remote-btn danger">${escapeHtml(t.fbRemoteDisconnect)}</button>
-        <button id="remoteCloseBtn" type="button" class="remote-btn">${escapeHtml(t.fbRemoteHide)}</button>
+        <button id="remoteDisconnectBtn" type="button" class="remote-btn danger" data-i18n="fbRemoteDisconnect">${escapeHtml(t.fbRemoteDisconnect)}</button>
+        <button id="remoteCloseBtn" type="button" class="remote-btn" data-i18n="fbRemoteHide">${escapeHtml(t.fbRemoteHide)}</button>
       </div>
     </div>
   </div>
 
-  <div id="blackoutOverlay" class="blackout-overlay" aria-label="Blackout">
-    <div class="blackout-hint">${escapeHtml(t.fbBlackoutHint)}</div>
+  <div id="blackoutOverlay" class="blackout-overlay" data-i18n-aria="fbBlackout" aria-label="${escapeHtml(t.fbBlackout)}">
+    <div class="blackout-hint" data-i18n="fbBlackoutHint">${escapeHtml(t.fbBlackoutHint)}</div>
   </div>
 
   <div id="loaderOverlay" class="loader-overlay">
     <div class="loader-card">
       <div id="loaderSpinner" class="spinner"></div>
-      <div id="loaderTitle" class="loader-title">${escapeHtml(t.fbLoading)}</div>
-      <div id="loaderSub" class="loader-sub">${escapeHtml(t.fbLoadingSub)}</div>
+      <div id="loaderTitle" class="loader-title" data-i18n="fbLoading">${escapeHtml(t.fbLoading)}</div>
+      <div id="loaderSub" class="loader-sub" data-i18n="fbLoadingSub">${escapeHtml(t.fbLoadingSub)}</div>
       <div id="loaderActions" class="loader-actions">
-        <a class="loader-btn" href="${safeDownloadUrl}" download="${safeFilename}">${escapeHtml(t.fbDownloadOrig)}</a>
+        <a class="loader-btn" href="${safeDownloadUrl}" download="${safeFilename}" data-i18n="fbDownloadOrig">${escapeHtml(t.fbDownloadOrig)}</a>
       </div>
     </div>
   </div>
 
-  <div id="videoModal" class="video-modal" role="dialog" aria-modal="true" aria-label="Video Player">
+  <div id="videoModal" class="video-modal" role="dialog" aria-modal="true" data-i18n-aria="fbVideo" aria-label="${escapeHtml(t.fbVideo)}">
     <div class="video-box">
       <div class="video-bar">
-        <a id="videoExtLink" class="video-ext" href="#" target="_blank" rel="noopener noreferrer">↗ Open in new tab</a>
-        <button id="videoCloseBtn" type="button" class="tb-btn" aria-label="Close">
+        <a id="videoExtLink" class="video-ext" href="#" target="_blank" rel="noopener noreferrer" data-i18n="fbVideoOpen">↗ ${escapeHtml(t.fbVideoOpen)}</a>
+        <button id="videoCloseBtn" type="button" class="tb-btn" data-i18n-aria="close" aria-label="${escapeHtml(t.close)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -957,6 +1029,103 @@ const CFG = ${configJson};
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
 const $ = (id) => document.getElementById(id);
+const LANG_KEY = CFG.langKey || "linkdeck_lang";
+const I18N_BUNDLE = CFG.i18nBundle || {};
+let uiLang = CFG.lang || "zh-TW";
+CFG.i18n = Object.assign({}, I18N_BUNDLE[uiLang] || CFG.i18n || {});
+
+function parseLangParam(raw) {
+  const v = String(raw || "").trim().toLowerCase().replace(/_/g, "-");
+  if (!v) return null;
+  if (v === "zh" || v === "zh-tw" || v === "zh-hant" || v === "zh-hk" || v.startsWith("zh-")) return "zh-TW";
+  if (v === "en" || v.startsWith("en-")) return "en";
+  if (v === "ko" || v.startsWith("ko-")) return "ko";
+  return null;
+}
+function detectLangFromTag(raw) {
+  const v = String(raw || "").trim().toLowerCase().replace(/_/g, "-");
+  if (!v) return null;
+  if (v === "zh" || v.startsWith("zh-")) return "zh-TW";
+  if (v === "ko" || v.startsWith("ko-")) return "ko";
+  return "en";
+}
+function readStoredLang() {
+  try { return parseLangParam(localStorage.getItem(LANG_KEY)); } catch { return null; }
+}
+function resolveClientLang() {
+  let queryLang = null;
+  try { queryLang = parseLangParam(new URLSearchParams(location.search).get("lang")); } catch {}
+  return queryLang || readStoredLang() || detectLangFromTag(navigator.language || "") || parseLangParam(CFG.lang) || "en";
+}
+function t(key, vars) {
+  const dict = I18N_BUNDLE[uiLang] || I18N_BUNDLE["zh-TW"] || {};
+  let s = dict[key] || key;
+  if (vars) for (const [vk, vv] of Object.entries(vars)) s = String(s).replace("{" + vk + "}", String(vv));
+  return s;
+}
+function syncLangQuery(next) {
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.has("lang") || next) {
+      url.searchParams.set("lang", next === "zh-TW" ? "zh" : next);
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  } catch {}
+}
+function applyLang(next, persist) {
+  const resolved = parseLangParam(next) || uiLang;
+  uiLang = resolved;
+  CFG.lang = resolved;
+  CFG.i18n = Object.assign({}, I18N_BUNDLE[resolved] || {});
+  document.documentElement.lang = resolved;
+  document.documentElement.setAttribute("data-lang", resolved);
+  if (persist) {
+    try { localStorage.setItem(LANG_KEY, resolved); } catch {}
+    syncLangQuery(resolved);
+  }
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (!key) return;
+    if (el.id === "videoExtLink") el.textContent = "↗ " + t(key);
+    else el.textContent = t(key);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-title");
+    const suffix = el.getAttribute("data-i18n-title-suffix") || "";
+    if (key) el.setAttribute("title", t(key) + suffix);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-aria");
+    if (key) el.setAttribute("aria-label", t(key));
+  });
+  document.querySelectorAll(".lang-switch [data-lang]").forEach((btn) => {
+    const on = btn.getAttribute("data-lang") === resolved;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  if (typeof updateSpreadBtn === "function") updateSpreadBtn();
+  if (typeof updateAmbientBtn === "function") updateAmbientBtn();
+  if (document.getElementById("remoteStatus") && typeof updateRemoteStatusUi === "function") updateRemoteStatusUi();
+  const countEl = document.getElementById("drawerCount");
+  const pageCount = typeof totalPages === "number" ? totalPages : 0;
+  if (countEl && pageCount) countEl.textContent = t("fbDrawerCount", { n: pageCount });
+  document.querySelectorAll(".thumb-card").forEach((card) => {
+    const idx = Number(card.dataset.page);
+    const label = card.querySelector(".thumb-label span");
+    if (label && Number.isFinite(idx)) label.textContent = t("fbPageLabel", { n: idx + 1 });
+  });
+  document.querySelectorAll(".slide-placeholder").forEach((el, idx) => {
+    el.textContent = t("fbPageLabel", { n: idx + 1 });
+  });
+  const overlay = document.getElementById("loaderOverlay");
+  const actions = document.getElementById("loaderActions");
+  const titleEl = document.getElementById("loaderTitle");
+  const subEl = document.getElementById("loaderSub");
+  if (overlay && !overlay.classList.contains("hidden") && actions && !actions.classList.contains("show")) {
+    if (titleEl) titleEl.textContent = t("fbLoading");
+    if (subEl && subEl.dataset.i18nLock !== "1") subEl.textContent = t("fbLoadingSub");
+  }
+}
 const appEl = $("app");
 const bookFrame = $("bookFrame");
 let bookHost = $("bookHost");
@@ -1078,6 +1247,15 @@ let toastTimer = null;
 let resizeTimer = null;
 let isHoveringUi = false;
 
+document.querySelectorAll(".lang-switch [data-lang]").forEach((btn) => {
+  btn.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    applyLang(btn.getAttribute("data-lang"), true);
+    showUi(true);
+  });
+});
+
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add("show");
@@ -1105,7 +1283,7 @@ function updateSpreadBtn() {
   const show = canUseSpread();
   spreadBtn.style.display = show ? "inline-flex" : "none";
   spreadBtn.classList.toggle("active", show && spreadMode);
-  if (spreadLabel) spreadLabel.textContent = spreadMode ? "雙頁" : "單頁";
+  if (spreadLabel) spreadLabel.textContent = spreadMode ? t("fbSpread") : t("fbSingle");
 }
 
 function computeBookSize() {
@@ -1328,7 +1506,7 @@ function buildPageNodes() {
   for (let i = 0; i < totalPages; i++) {
     const page = document.createElement("div");
     page.className = "slide-page";
-    page.innerHTML = '<div class="slide-page-inner"><canvas class="slide-canvas"></canvas><div class="slide-links"></div><div class="slide-placeholder">' + CFG.i18n.pageLabel.replace("{n}", String(i + 1)) + '</div></div>';
+    page.innerHTML = '<div class="slide-page-inner"><canvas class="slide-canvas"></canvas><div class="slide-links"></div><div class="slide-placeholder">' + t("fbPageLabel", { n: i + 1 }) + '</div></div>';
     bookHost.appendChild(page);
     pageElements.push(page);
   }
@@ -1473,7 +1651,7 @@ async function renderThumb(index, canvas) {
 
 function buildThumbnails() {
   drawerGrid.innerHTML = "";
-  drawerCount.textContent = CFG.i18n.drawerCount.replace("{n}", String(totalPages));
+  drawerCount.textContent = t("fbDrawerCount", { n: totalPages });
   if (thumbObserver) thumbObserver.disconnect();
   thumbObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -1491,7 +1669,7 @@ function buildThumbnails() {
     btn.type = "button";
     btn.className = "thumb-card" + (i === currentPage ? " active" : "");
     btn.dataset.page = String(i);
-    btn.innerHTML = '<div class="thumb-box" style="aspect-ratio:' + aspectRatio.toFixed(4) + '"><canvas></canvas></div><div class="thumb-label"><span>' + CFG.i18n.pageLabel.replace("{n}", String(i + 1)) + '</span></div>';
+    btn.innerHTML = '<div class="thumb-box" style="aspect-ratio:' + aspectRatio.toFixed(4) + '"><canvas></canvas></div><div class="thumb-label"><span>' + t("fbPageLabel", { n: i + 1 }) + '</span></div>';
     btn.addEventListener("click", () => {
       goToPage(i);
       closeDrawer();
@@ -1535,10 +1713,10 @@ async function toggleFullscreen() {
       const el = document.documentElement;
       if (el.requestFullscreen) await el.requestFullscreen();
       else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
-      else showToast(CFG.i18n.noFs);
+      else showToast(t("fbNoFs"));
     }
   } catch {
-    showToast(CFG.i18n.noFs);
+    showToast(t("fbNoFs"));
   }
 }
 
@@ -1578,13 +1756,13 @@ function setBlackout(next) {
 function updateRemoteStatusUi() {
   remoteBtn.classList.toggle("remote-on", remoteCtrls > 0);
   if (remoteCtrls > 0) {
-    remoteStatus.textContent = CFG.i18n.remoteLinked.replace("{n}", String(remoteCtrls));
+    remoteStatus.textContent = t("fbRemoteLinked", { n: remoteCtrls });
     remoteStatus.classList.add("ok");
   } else if (remoteWs && remoteWs.readyState === 1) {
-    remoteStatus.textContent = CFG.i18n.remoteWait;
+    remoteStatus.textContent = t("fbRemoteWait");
     remoteStatus.classList.remove("ok");
   } else {
-    remoteStatus.textContent = CFG.i18n.remoteReady;
+    remoteStatus.textContent = t("fbRemoteReady");
     remoteStatus.classList.remove("ok");
   }
 }
@@ -1615,10 +1793,10 @@ function connectRemoteHost() {
       updateRemoteStatusUi();
       if (remoteCtrls > prev) {
         remoteModal.classList.remove("open");
-        showToast(CFG.i18n.remoteOn);
+        showToast(t("fbRemoteOn"));
         sendRemoteState();
       } else if (prev > 0 && remoteCtrls === 0) {
-        showToast(CFG.i18n.remoteOff);
+        showToast(t("fbRemoteOff"));
       }
     } else if (d.type === "cmd") {
       if (d.action === "next") { if (blackoutOn) setBlackout(false); goToPage(currentPage + 1); }
@@ -1644,7 +1822,7 @@ function connectRemoteHost() {
 
 function openRemoteModal() {
   if (!remoteRoomId) remoteRoomId = genRoomId();
-  const remoteUrl = location.origin + "/_remote?room=" + encodeURIComponent(remoteRoomId);
+  const remoteUrl = location.origin + "/_remote?room=" + encodeURIComponent(remoteRoomId) + "&lang=" + encodeURIComponent(uiLang === "zh-TW" ? "zh" : uiLang);
   const qrApi = window.linkdeckQr || window.kr7Qr;
   if (qrApi) remoteQr.innerHTML = qrApi.toSvg(remoteUrl, { margin: 2, fg: "#111111", bg: "#FFFFFF", ecLevel: "M" });
   else remoteQr.textContent = remoteUrl;
@@ -1661,7 +1839,7 @@ function disconnectRemote() {
   if (remoteWs) { try { remoteWs.close(); } catch {} remoteWs = null; }
   remoteBtn.classList.remove("remote-on");
   remoteModal.classList.remove("open");
-  showToast(CFG.i18n.remoteClosed);
+  showToast(t("fbRemoteClosed"));
 }
 
 remoteBtn.addEventListener("click", openRemoteModal);
@@ -1669,9 +1847,18 @@ remoteCloseBtn.addEventListener("click", () => { remoteModal.classList.remove("o
 remoteModal.addEventListener("click", (e) => { if (e.target === remoteModal) { remoteModal.classList.remove("open"); showUi(); } });
 remoteDisconnectBtn.addEventListener("click", disconnectRemote);
 blackoutOverlay.addEventListener("click", () => setBlackout(false));
+function updateAmbientBtn() {
+  const dark = document.documentElement.classList.contains("ambient-dark");
+  ambientBtn.classList.toggle("active", dark);
+  const key = dark ? "fbThemeToLight" : "fbThemeToDark";
+  ambientBtn.setAttribute("title", t(key));
+  ambientBtn.setAttribute("aria-label", t(key));
+  ambientBtn.setAttribute("data-i18n-title", key);
+  ambientBtn.setAttribute("data-i18n-aria", key);
+}
 ambientBtn.addEventListener("click", () => {
   document.documentElement.classList.toggle("ambient-dark");
-  ambientBtn.classList.toggle("active", document.documentElement.classList.contains("ambient-dark"));
+  updateAmbientBtn();
   showUi();
 });
 
@@ -1823,8 +2010,8 @@ window.addEventListener("resize", () => {
 function showLoadFailure(detail) {
   window.__linkdeckFlipReady = true;
   loaderSpinner.style.display = "none";
-  loaderTitle.textContent = CFG.i18n.errTitle;
-  loaderSub.textContent = detail ? (CFG.i18n.errSub + " (" + detail + ")") : CFG.i18n.errSub;
+  loaderTitle.textContent = t("fbErrorTitle");
+  loaderSub.textContent = detail ? (t("fbErrorSub") + " (" + detail + ")") : t("fbErrorSub");
   loaderActions.classList.add("show");
 }
 
@@ -1838,7 +2025,7 @@ window.addEventListener("unhandledrejection", (ev) => {
 // Init PDF
 async function init() {
   const timeoutId = setTimeout(() => {
-    if (!window.__linkdeckFlipReady) showLoadFailure("載入逾時（超過 15 秒）");
+    if (!window.__linkdeckFlipReady) showLoadFailure(t("fbTimeout"));
   }, 15000);
   try {
     const loadingTask = pdfjsLib.getDocument({
@@ -1852,7 +2039,8 @@ async function init() {
     loadingTask.onProgress = (p) => {
       if (p.total > 0) {
         const pct = Math.min(100, Math.round((p.loaded / p.total) * 100));
-        loaderSub.textContent = CFG.i18n.downloading.replace("{pct}", String(pct));
+        loaderSub.dataset.i18nLock = "1";
+        loaderSub.textContent = t("fbDownloading", { pct });
       }
     };
     pdfDoc = await loadingTask.promise;
@@ -1862,7 +2050,8 @@ async function init() {
     aspectRatio = vp.width / vp.height;
     isPortraitDoc = aspectRatio < 0.95;
     spreadMode = canUseSpread();
-    loaderSub.textContent = CFG.i18n.rendering.replace("{n}", String(totalPages));
+    loaderSub.dataset.i18nLock = "1";
+    loaderSub.textContent = t("fbRendering", { n: totalPages });
     await mountFlipbook(0, true);
     buildThumbnails();
     applyZoom();
@@ -1877,19 +2066,27 @@ async function init() {
   }
 }
 
+applyLang(resolveClientLang(), false);
 init();
 </script>
 <script>
 setTimeout(function() {
   if (!window.__linkdeckFlipReady) {
+    var lang = document.documentElement.getAttribute("data-lang") || document.documentElement.lang || "zh-TW";
+    var copy = {
+      "zh-TW": { title: "載入逾時或閱讀器模組異常", sub: "請重新整理頁面，或直接下載原始 PDF 檢視。" },
+      en: { title: "Viewer timed out or a module failed to load", sub: "Please refresh the page, or download the original PDF." },
+      ko: { title: "뷰어 시간 초과 또는 모듈 오류", sub: "페이지를 새로고침하거나 원본 PDF를 다운로드하세요." }
+    };
+    var msg = copy[lang] || copy["zh-TW"];
     var sp = document.getElementById("loaderSpinner");
-    var t = document.getElementById("loaderTitle");
-    var s = document.getElementById("loaderSub");
-    var a = document.getElementById("loaderActions");
+    var titleEl = document.getElementById("loaderTitle");
+    var subEl = document.getElementById("loaderSub");
+    var actionsEl = document.getElementById("loaderActions");
     if (sp) sp.style.display = "none";
-    if (t) t.textContent = "載入逾時或閱讀器模組異常";
-    if (s) s.textContent = "請重新整理頁面，或直接下載原始 PDF 檢視。";
-    if (a) a.classList.add("show");
+    if (titleEl) titleEl.textContent = msg.title;
+    if (subEl) subEl.textContent = msg.sub;
+    if (actionsEl) actionsEl.classList.add("show");
   }
 }, 15000);
 </script>

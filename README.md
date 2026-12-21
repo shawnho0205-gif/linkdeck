@@ -13,6 +13,7 @@
 - **📖 3D PDF Flipbook & E-Book Viewer（3D 翻頁簡報與電子書）**
   - Supports **both landscape slides & portrait books/theses** (auto two-page spread on wide screens with single/double toggle, memory-safe lazy rendering for 100+ page PDFs).
   - Fullscreen presentation mode, presenter remote / keyboard shortcuts (`←` `→` `Space` `PageUp/Down` `F` `G`), page jump, thumbnail drawer, zoom & pan, and original PDF download.
+  - Viewer and phone remote UI in **繁體中文 / English / 한국어**, with `?lang=zh|en|ko`, saved preference, browser language detection, and a compact `繁 · EN · 한` switcher.
   - **Interactive PDF Hyperlinks & Video Lightbox**: clickable links inside PDFs; YouTube & MP4 links open directly in an in-page theater popup without leaving fullscreen.
 - **☁️ Google Drive / Slides / Docs Integration（Google 雲端整合）**
   - Paste a public Google Drive PDF, Google Slides, or Google Docs link → turn it into a 3D flipbook (bypasses the 24 MB upload limit and auto-syncs cloud edits).

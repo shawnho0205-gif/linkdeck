@@ -1,10 +1,99 @@
 export const SUPPORTED_LANGS = ["zh-TW", "en", "ko"];
+export const VIEWER_LANG_KEY = "linkdeck_lang";
 
 export function normalizeLang(raw) {
   const v = String(raw || "").trim().toLowerCase();
   if (v === "en" || v.startsWith("en-")) return "en";
   if (v === "ko" || v.startsWith("ko-")) return "ko";
   return "zh-TW";
+}
+
+export function parseLangParam(raw) {
+  const v = String(raw || "").trim().toLowerCase().replace(/_/g, "-");
+  if (!v) return null;
+  if (v === "zh" || v === "zh-tw" || v === "zh-hant" || v === "zh-hk" || v.startsWith("zh-")) return "zh-TW";
+  if (v === "en" || v.startsWith("en-")) return "en";
+  if (v === "ko" || v.startsWith("ko-")) return "ko";
+  return null;
+}
+
+export function detectLangFromTag(raw) {
+  const v = String(raw || "").trim().toLowerCase().replace(/_/g, "-");
+  if (!v) return null;
+  if (v === "zh" || v.startsWith("zh-")) return "zh-TW";
+  if (v === "ko" || v.startsWith("ko-")) return "ko";
+  return "en";
+}
+
+export function detectLangFromAcceptLanguage(header) {
+  const raw = String(header || "").trim();
+  if (!raw) return null;
+  const ranked = raw.split(",").map((part, index) => {
+    const [tagPart, ...params] = part.trim().split(";");
+    let q = 1;
+    for (const param of params) {
+      const m = param.trim().match(/^q=([0-9.]+)$/i);
+      if (m) q = Number(m[1]);
+    }
+    return { tag: tagPart.trim(), q: Number.isFinite(q) ? q : 0, index };
+  }).filter((item) => item.tag && item.q > 0)
+    .sort((a, b) => b.q - a.q || a.index - b.index);
+  for (const item of ranked) {
+    const detected = detectLangFromTag(item.tag);
+    if (detected) return detected;
+  }
+  return null;
+}
+
+export function resolveViewerLang({ queryLang, storedLang, acceptLanguage, navigatorLang, fallback } = {}) {
+  return parseLangParam(queryLang)
+    || parseLangParam(storedLang)
+    || detectLangFromAcceptLanguage(acceptLanguage)
+    || detectLangFromTag(navigatorLang)
+    || parseLangParam(fallback)
+    || "en";
+}
+
+export function resolveViewerLangFromRequest(request, fallback) {
+  let queryLang = null;
+  try { queryLang = new URL(request.url).searchParams.get("lang"); } catch {}
+  return resolveViewerLang({
+    queryLang,
+    acceptLanguage: request.headers.get("Accept-Language"),
+    fallback
+  });
+}
+
+const VIEWER_I18N_KEYS = [
+  "close",
+  "fbHint", "fbToc", "fbPrev", "fbNext", "fbZoomOut", "fbZoomReset", "fbZoomIn",
+  "fbSpread", "fbSingle", "fbSpreadToggle", "fbFs", "fbDownload", "fbDownloadOrig",
+  "fbDrawerTitle", "fbDrawerCount", "fbPageLabel", "fbPageAria",
+  "fbLoading", "fbLoadingSub", "fbDownloading", "fbRendering",
+  "fbErrorTitle", "fbErrorSub", "fbTimeout", "fbTimeoutSub", "fbModuleError", "fbModuleErrorSub",
+  "fbNoFs", "fbRemote", "fbAmbient", "fbThemeToDark", "fbThemeToLight",
+  "fbRemoteTitle", "fbRemoteDesc", "fbRemoteWait", "fbRemoteReady", "fbRemoteLinked",
+  "fbRemoteDisconnect", "fbRemoteHide", "fbRemoteOn", "fbRemoteOff", "fbRemoteClosed",
+  "fbBlackout", "fbBlackoutHint", "fbPan", "fbVideo", "fbVideoOpen", "fbLang",
+  "remoteTitle", "remoteConnecting", "remoteSynced", "remoteWaitingHost", "remoteBlackoutOn",
+  "remoteReconnect", "remoteHostGone", "remoteNext", "remotePrev", "remoteNextSub", "remotePrevSub",
+  "remoteJump", "remoteJumpPh", "remoteJumpGo", "remoteFirst", "remoteLast", "remoteQuick",
+  "remoteBlackout", "remoteKicker"
+];
+
+export function getViewerI18nBundle() {
+  const bundle = {};
+  for (const lang of SUPPORTED_LANGS) {
+    const src = I18N[lang];
+    const out = {};
+    for (const key of VIEWER_I18N_KEYS) out[key] = src[key];
+    bundle[lang] = out;
+  }
+  return bundle;
+}
+
+export function viewerLangBootScript(serverLang) {
+  return `(function(){try{var K=${JSON.stringify(VIEWER_LANG_KEY)};function P(r){var v=String(r||"").trim().toLowerCase().replace(/_/g,"-");if(!v)return null;if(v==="zh"||v==="zh-tw"||v==="zh-hant"||v==="zh-hk"||v.indexOf("zh-")===0)return "zh-TW";if(v==="en"||v.indexOf("en-")===0)return "en";if(v==="ko"||v.indexOf("ko-")===0)return "ko";return null;}function D(r){var v=String(r||"").trim().toLowerCase().replace(/_/g,"-");if(!v)return null;if(v==="zh"||v.indexOf("zh-")===0)return "zh-TW";if(v==="ko"||v.indexOf("ko-")===0)return "ko";return "en";}var q=null;try{q=P(new URLSearchParams(location.search).get("lang"));}catch(e){}var lang=q;if(!lang){try{lang=P(localStorage.getItem(K));}catch(e){}}if(!lang){lang=D(navigator.language||navigator.userLanguage||"");}if(!lang)lang=${JSON.stringify(serverLang)};document.documentElement.lang=lang;document.documentElement.setAttribute("data-lang",lang);}catch(e){}})();`;
 }
 
 export const I18N = {
@@ -166,21 +255,31 @@ export const I18N = {
     fbZoomOut: "縮小",
     fbZoomReset: "重置縮放",
     fbZoomIn: "放大",
+    fbSpread: "雙頁",
+    fbSingle: "單頁",
+    fbSpreadToggle: "單頁 / 雙頁切換",
     fbFs: "全螢幕",
     fbDownload: "下載",
     fbDrawerTitle: "投影片目錄",
     fbDrawerCount: "共 {n} 頁",
     fbPageLabel: "第 {n} 頁",
+    fbPageAria: "頁碼",
     fbLoading: "正在載入簡報...",
     fbLoadingSub: "準備高畫質 3D 翻頁閱讀器",
     fbDownloading: "下載簡報中... {pct}%",
     fbRendering: "正在渲染第 1 頁（共 {n} 頁）...",
     fbErrorTitle: "無法載入此 PDF 簡報",
     fbErrorSub: "請重新整理頁面，確認雲端已設為公開檢視，或直接下載原檔。",
+    fbTimeout: "載入逾時（超過 15 秒）",
+    fbTimeoutSub: "請重新整理頁面，或直接下載原始 PDF 檢視。",
+    fbModuleError: "載入逾時或閱讀器模組異常",
+    fbModuleErrorSub: "請重新整理頁面，或直接下載原始 PDF 檢視。",
     fbDownloadOrig: "下載原始 PDF",
     fbNoFs: "此瀏覽器不支援自動全螢幕",
     fbRemote: "遙控",
     fbAmbient: "燈光",
+    fbThemeToDark: "切換深色閱讀",
+    fbThemeToLight: "切換淺色閱讀",
     fbRemoteTitle: "手機遙控翻頁",
     fbRemoteDesc: "用手機掃描 QR Code 即可跨網路遙控（不同 Wi-Fi 或 5G 皆可用，免裝 App）。",
     fbRemoteWait: "等待手機掃描連線...",
@@ -191,7 +290,12 @@ export const I18N = {
     fbRemoteOn: "手機遙控已連線",
     fbRemoteOff: "手機遙控已離線",
     fbRemoteClosed: "已中斷手機遙控",
+    fbBlackout: "黑屏",
     fbBlackoutHint: "黑屏中 · 點擊畫面或按 B / 手機黑屏鍵恢復",
+    fbPan: "拖曳移動放大畫面",
+    fbVideo: "影片播放",
+    fbVideoOpen: "在新分頁開啟",
+    fbLang: "語言",
     remoteTitle: "簡報遙控器",
     remoteConnecting: "正在連線至簡報...",
     remoteSynced: "已連線 · 即時同步中",
@@ -199,6 +303,8 @@ export const I18N = {
     remoteBlackoutOn: "已連線 · 目前黑屏中",
     remoteReconnect: "連線中斷，2 秒後自動重連...",
     remoteHostGone: "電腦端簡報尚未開啟或已關閉",
+    remoteNext: "下一頁",
+    remotePrev: "上一頁",
     remoteNextSub: "下一頁",
     remotePrevSub: "上一頁",
     remoteJump: "跳頁",
@@ -207,6 +313,8 @@ export const I18N = {
     remoteFirst: "首頁",
     remoteLast: "末頁",
     remoteQuick: "快捷控制",
+    remoteBlackout: "黑屏",
+    remoteKicker: "同步中",
     // Password & 404
     pwPageTitle: "需要開啟密碼",
     pwPageHeading: "此連結需要密碼",
@@ -367,28 +475,38 @@ export const I18N = {
     toastLoggedOut: "Signed out",
     toastCleanup: "Cleaned {n} expired items",
     toastCleanupNone: "No expired items",
-    fbHint: "Arrows / Remote to flip · F Fullscreen · G Grid",
-    fbToc: "Slides",
+    fbHint: "Arrow keys / Clicker · F Fullscreen · G Grid",
+    fbToc: "Contents",
     fbPrev: "Prev",
     fbNext: "Next",
     fbZoomOut: "Zoom out",
     fbZoomReset: "Reset zoom",
     fbZoomIn: "Zoom in",
+    fbSpread: "Spread",
+    fbSingle: "Single",
+    fbSpreadToggle: "Toggle single / spread",
     fbFs: "Fullscreen",
     fbDownload: "Download",
-    fbDrawerTitle: "Slide Overview",
+    fbDrawerTitle: "Pages",
     fbDrawerCount: "{n} pages",
     fbPageLabel: "Page {n}",
+    fbPageAria: "Page",
     fbLoading: "Loading presentation...",
     fbLoadingSub: "Preparing 3D flipbook viewer",
     fbDownloading: "Downloading PDF... {pct}%",
     fbRendering: "Rendering page 1 of {n}...",
     fbErrorTitle: "Unable to load PDF",
     fbErrorSub: "Please refresh, ensure the Drive link is public, or download the original file.",
+    fbTimeout: "Load timed out (over 15 seconds)",
+    fbTimeoutSub: "Please refresh the page, or download the original PDF.",
+    fbModuleError: "Viewer timed out or a module failed to load",
+    fbModuleErrorSub: "Please refresh the page, or download the original PDF.",
     fbDownloadOrig: "Download Original PDF",
     fbNoFs: "Fullscreen not supported in this browser",
     fbRemote: "Remote",
-    fbAmbient: "Light",
+    fbAmbient: "Theme",
+    fbThemeToDark: "Switch to dark reading",
+    fbThemeToLight: "Switch to light reading",
     fbRemoteTitle: "Phone Remote",
     fbRemoteDesc: "Scan the QR code with your phone to control slides across networks. No app required.",
     fbRemoteWait: "Waiting for a phone to connect...",
@@ -399,7 +517,12 @@ export const I18N = {
     fbRemoteOn: "Phone remote connected",
     fbRemoteOff: "Phone remote disconnected",
     fbRemoteClosed: "Phone remote closed",
+    fbBlackout: "Blackout",
     fbBlackoutHint: "Blackout · tap the screen or press B / phone blackout to restore",
+    fbPan: "Drag to pan the zoomed page",
+    fbVideo: "Video player",
+    fbVideoOpen: "Open in new tab",
+    fbLang: "Language",
     remoteTitle: "Presenter Remote",
     remoteConnecting: "Connecting to the deck...",
     remoteSynced: "Connected · live sync",
@@ -407,14 +530,18 @@ export const I18N = {
     remoteBlackoutOn: "Connected · blackout on",
     remoteReconnect: "Disconnected, retrying in 2s...",
     remoteHostGone: "Presenter window is closed",
-    remoteNextSub: "NEXT SLIDE",
-    remotePrevSub: "PREVIOUS",
+    remoteNext: "Next",
+    remotePrev: "Prev",
+    remoteNextSub: "Next page",
+    remotePrevSub: "Previous page",
     remoteJump: "Jump",
     remoteJumpPh: "Page number",
     remoteJumpGo: "Go",
     remoteFirst: "First",
     remoteLast: "Last",
     remoteQuick: "Quick controls",
+    remoteBlackout: "Blackout",
+    remoteKicker: "Synced",
     pwPageTitle: "Password Required",
     pwPageHeading: "Password Protected",
     pwPageDesc: "Enter the access password provided by the presenter to continue.",
@@ -574,29 +701,39 @@ export const I18N = {
     toastLoggedOut: "로그아웃되었습니다",
     toastCleanup: "만료 항목 {n}개 정리됨",
     toastCleanupNone: "만료된 항목이 없습니다",
-    fbHint: "방향키 / 리모컨 넘김 · F 전체화면 · G 목차",
+    fbHint: "방향키 / 리모컨 · F 전체화면 · G 목록",
     fbToc: "목차",
     fbPrev: "이전",
     fbNext: "다음",
     fbZoomOut: "축소",
     fbZoomReset: "배율 초기화",
     fbZoomIn: "확대",
+    fbSpread: "양면",
+    fbSingle: "단면",
+    fbSpreadToggle: "단면 / 양면 전환",
     fbFs: "전체화면",
     fbDownload: "다운로드",
-    fbDrawerTitle: "슬라이드 목차",
-    fbDrawerCount: "총 {n}쪽",
-    fbPageLabel: "{n}쪽",
+    fbDrawerTitle: "페이지 목록",
+    fbDrawerCount: "총 {n}페이지",
+    fbPageLabel: "{n}페이지",
+    fbPageAria: "페이지",
     fbLoading: "슬라이드 불러오는 중...",
     fbLoadingSub: "고화질 3D 넘김 뷰어 준비 중",
     fbDownloading: "PDF 다운로드 중... {pct}%",
-    fbRendering: "1쪽 렌더링 중 (총 {n}쪽)...",
+    fbRendering: "1페이지 렌더링 중 (총 {n}페이지)...",
     fbErrorTitle: "PDF를 불러올 수 없습니다",
     fbErrorSub: "새로고침하거나 드라이브 공개 권한을 확인하거나 원본 파일을 다운로드하세요.",
+    fbTimeout: "불러오기 시간 초과 (15초)",
+    fbTimeoutSub: "페이지를 새로고침하거나 원본 PDF를 다운로드하세요.",
+    fbModuleError: "뷰어 시간 초과 또는 모듈 오류",
+    fbModuleErrorSub: "페이지를 새로고침하거나 원본 PDF를 다운로드하세요.",
     fbDownloadOrig: "원본 PDF 다운로드",
     fbNoFs: "이 브라우저에서는 전체화면을 지원하지 않습니다",
     fbRemote: "리모컨",
-    fbAmbient: "조명",
-    fbRemoteTitle: "휴대폰 리모컨",
+    fbAmbient: "테마",
+    fbThemeToDark: "어두운 읽기로 전환",
+    fbThemeToLight: "밝은 읽기로 전환",
+    fbRemoteTitle: "모바일 리모컨",
     fbRemoteDesc: "휴대폰으로 QR 코드를 스캔하면 다른 네트워크에서도 슬라이드를 넘길 수 있습니다. 앱 설치는 필요 없습니다.",
     fbRemoteWait: "휴대폰 연결을 기다리는 중...",
     fbRemoteReady: "리모컨 채널을 여는 중...",
@@ -606,7 +743,12 @@ export const I18N = {
     fbRemoteOn: "휴대폰 리모컨이 연결되었습니다",
     fbRemoteOff: "휴대폰 리모컨 연결이 끊어졌습니다",
     fbRemoteClosed: "휴대폰 리모컨을 종료했습니다",
+    fbBlackout: "블랙아웃",
     fbBlackoutHint: "블랙아웃 · 화면을 누르거나 B / 휴대폰 블랙아웃으로 복귀",
+    fbPan: "확대한 화면을 드래그하여 이동",
+    fbVideo: "동영상 플레이어",
+    fbVideoOpen: "새 탭에서 열기",
+    fbLang: "언어",
     remoteTitle: "발표 리모컨",
     remoteConnecting: "슬라이드에 연결하는 중...",
     remoteSynced: "연결됨 · 실시간 동기화",
@@ -614,14 +756,18 @@ export const I18N = {
     remoteBlackoutOn: "연결됨 · 블랙아웃 중",
     remoteReconnect: "연결이 끊어졌습니다. 2초 후 다시 연결합니다...",
     remoteHostGone: "발표 창이 닫혀 있습니다",
-    remoteNextSub: "다음 장",
-    remotePrevSub: "이전 장",
+    remoteNext: "다음",
+    remotePrev: "이전",
+    remoteNextSub: "다음 페이지",
+    remotePrevSub: "이전 페이지",
     remoteJump: "이동",
-    remoteJumpPh: "쪽 번호",
+    remoteJumpPh: "페이지 번호",
     remoteJumpGo: "이동",
     remoteFirst: "처음",
     remoteLast: "끝",
     remoteQuick: "빠른 제어",
+    remoteBlackout: "블랙아웃",
+    remoteKicker: "동기화",
     pwPageTitle: "비밀번호 필요",
     pwPageHeading: "비밀번호로 보호됨",
     pwPageDesc: "발표자가 제공한 열람 비밀번호를 입력해 계속하세요.",
