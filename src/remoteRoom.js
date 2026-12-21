@@ -1,9 +1,75 @@
 import { DurableObject } from "cloudflare:workers";
 
 const ROOM_ID_RE = /^[a-zA-Z0-9]{8,32}$/;
+const DRAW_COLORS = new Set(["#E03A2B", "#1E40FF", "#111111", "#F5C419", "#16A34A"]);
+const PAGE_CMDS = new Set(["next", "prev", "first", "last", "goto"]);
+const MAX_MOVE_POINTS = 48;
 
 function json(data) {
   return JSON.stringify(data);
+}
+
+function clamp01(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return null;
+  return Math.round(Math.max(0, Math.min(1, v)) * 10000) / 10000;
+}
+
+function normColor(raw) {
+  const c = String(raw || "").trim().toUpperCase();
+  return DRAW_COLORS.has(c) ? c : null;
+}
+
+function sanitizeStrokeId(raw) {
+  const id = String(raw || "").trim().slice(0, 40);
+  return /^[a-zA-Z0-9_-]{1,40}$/.test(id) ? id : null;
+}
+
+function sanitizeDraw(data, role) {
+  const type = String(data.type || "");
+  if (type === "draw_clear" || type === "draw_undo") {
+    if (role !== "ctrl" && role !== "host") return null;
+    return { type };
+  }
+  if (role !== "ctrl") return null;
+  if (type === "draw_start") {
+    const id = sanitizeStrokeId(data.id);
+    const x = clamp01(data.x);
+    const y = clamp01(data.y);
+    const tool = data.tool === "highlighter" ? "highlighter" : data.tool === "eraser" ? "eraser" : "pen";
+    const color = tool === "eraser" ? "#111111" : normColor(data.color);
+    if (!id || x == null || y == null || !color) return null;
+    const width = tool === "highlighter" ? 0.022 : tool === "eraser" ? 0.034 : 0.0045;
+    const alpha = tool === "highlighter" ? 0.35 : 1;
+    return { type, id, x, y, color, tool, width, alpha };
+  }
+  if (type === "draw_move") {
+    const id = sanitizeStrokeId(data.id);
+    if (!id || !Array.isArray(data.pts)) return null;
+    const pts = [];
+    for (const pt of data.pts.slice(0, MAX_MOVE_POINTS)) {
+      const pair = Array.isArray(pt) ? pt : [pt?.x, pt?.y];
+      const x = clamp01(pair[0]);
+      const y = clamp01(pair[1]);
+      if (x == null || y == null) continue;
+      pts.push([x, y]);
+    }
+    if (!pts.length) return null;
+    return { type, id, pts };
+  }
+  if (type === "draw_end") {
+    const id = sanitizeStrokeId(data.id);
+    if (!id) return null;
+    const out = { type, id };
+    const x = clamp01(data.x);
+    const y = clamp01(data.y);
+    if (x != null && y != null) {
+      out.x = x;
+      out.y = y;
+    }
+    return out;
+  }
+  return null;
 }
 
 export class RemoteRoom extends DurableObject {
@@ -81,15 +147,21 @@ export class RemoteRoom extends DurableObject {
       return;
     }
     if (att.role === "host" && data.type === "state") {
+      const prev = await this.ctx.storage.get("lastState");
+      const aspectRaw = Number(data.aspect);
       const state = {
         type: "state",
         page: Number(data.page) || 1,
         total: Number(data.total) || 0,
         title: typeof data.title === "string" ? data.title.slice(0, 180) : "",
-        blackout: Boolean(data.blackout)
+        blackout: Boolean(data.blackout),
+        aspect: Number.isFinite(aspectRaw) && aspectRaw > 0.2 && aspectRaw < 5 ? Math.round(aspectRaw * 10000) / 10000 : 16 / 9
       };
       await this.ctx.storage.put("lastState", state);
       this.broadcastRole("ctrl", state, ws);
+      if (prev && Number(prev.page) !== state.page) {
+        this.broadcast({ type: "draw_clear" });
+      }
       return;
     }
     if (att.role === "ctrl" && data.type === "cmd") {
@@ -98,7 +170,11 @@ export class RemoteRoom extends DurableObject {
       const cmd = { type: "cmd", action };
       if (action === "goto" && Number.isFinite(Number(data.page))) cmd.page = Number(data.page);
       this.broadcastRole("host", cmd, ws);
+      if (PAGE_CMDS.has(action)) this.broadcast({ type: "draw_clear" });
+      return;
     }
+    const draw = sanitizeDraw(data, att.role);
+    if (draw) this.broadcast(draw, ws);
   }
 
   async webSocketClose(ws, code, reason) {
