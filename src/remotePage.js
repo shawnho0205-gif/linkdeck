@@ -89,10 +89,10 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 .btn-big-sub{font-family:var(--mono);font-size:11px;letter-spacing:.18em;opacity:.72}
 .btn svg{width:28px;height:28px}
 
-.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex-shrink:0}
+.quick-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;flex-shrink:0}
 .q-btn{
   height:58px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
-  color:var(--ink);font:inherit;font-size:12px;font-weight:600;
+  color:var(--ink);font:inherit;font-size:11px;font-weight:600;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;
 }
 .q-btn:active{background:var(--paper)}
@@ -114,10 +114,67 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   height:42px;padding:0 16px;border-radius:2px;border:none;background:var(--ink);
   color:#FFF;font:inherit;font-size:13px;font-weight:600;cursor:pointer;
 }
+
+.draw-ui{display:none;flex:1;flex-direction:column;gap:10px;min-height:0}
+.shell.drawing .main-pad,
+.shell.drawing .jump-row,
+.shell.drawing .quick-grid{display:none}
+.shell.drawing .draw-ui{display:flex}
+.pad-wrap{
+  flex:1;min-height:0;display:grid;place-items:center;
+  background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:8px;
+}
+.pad-stage{
+  position:relative;width:100%;max-height:100%;
+  background:#FFFFFF;border:1px solid var(--line);
+  touch-action:none;
+}
+.pad-stage canvas{
+  display:block;width:100%;height:100%;
+  touch-action:none;cursor:crosshair;
+}
+.tool-row,.swatch-row,.draw-actions,.draw-nav{
+  display:flex;gap:8px;flex-shrink:0;
+}
+.tool-btn,.draw-act,.nav-mini{
+  flex:1;height:42px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
+  color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+}
+.tool-btn.active,.draw-act.active{background:var(--ink);border-color:var(--ink);color:#FFFFFF}
+.swatch-row{justify-content:space-between;align-items:center;padding:2px 2px}
+.swatch-row.is-eraser{opacity:.38;pointer-events:none}
+.swatch{
+  width:34px;height:34px;border-radius:999px;border:1px solid var(--line);
+  background:var(--swatch);padding:0;cursor:pointer;flex:0 0 auto;
+}
+.swatch.active{box-shadow:0 0 0 2px #FFFFFF,0 0 0 3px var(--ink)}
+.draw-nav .nav-mini{height:46px;font-size:13px}
+@media (orientation:landscape) and (max-height:520px){
+  .shell{max-width:none;gap:8px;padding:8px 10px}
+  .shell.drawing{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(220px,34vw);
+    grid-template-rows:auto minmax(0,1fr);
+    gap:8px;
+  }
+  .shell.drawing .top{grid-column:1 / -1;padding:8px 10px}
+  .shell.drawing .kicker,.shell.drawing .sub{display:none}
+  .shell.drawing .draw-ui{
+    grid-column:1 / -1;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(220px,34vw);
+    grid-template-rows:auto auto auto auto;
+    gap:8px;
+    min-height:0;
+  }
+  .shell.drawing .pad-wrap{grid-row:1 / -1;padding:6px}
+  .tool-btn,.draw-act,.nav-mini,.draw-nav .nav-mini{height:34px;font-size:11px}
+  .swatch{width:28px;height:28px}
+}
 </style>
 </head>
 <body>
-<main class="shell">
+<main class="shell" id="shell">
   <header class="top">
     <div class="status-wrap">
       <span id="dot" class="dot"></span>
@@ -160,6 +217,10 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
       <span data-i18n="remoteJump">${escapeHtml(t.remoteJump)}</span>
     </button>
+    <button id="drawToggleBtn" type="button" class="q-btn" data-i18n-aria="remoteDraw" aria-label="${escapeHtml(t.remoteDraw)}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+      <span data-i18n="remoteDraw">${escapeHtml(t.remoteDraw)}</span>
+    </button>
     <button id="blackoutBtn" type="button" class="q-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8"/></svg>
       <span data-i18n="remoteBlackout">${escapeHtml(t.remoteBlackout)}</span>
@@ -173,6 +234,35 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       <span data-i18n="remoteLast">${escapeHtml(t.remoteLast)}</span>
     </button>
   </nav>
+
+  <section id="drawUi" class="draw-ui" data-i18n-aria="remoteDrawPad" aria-label="${escapeHtml(t.remoteDrawPad)}">
+    <div class="pad-wrap">
+      <div id="padStage" class="pad-stage">
+        <canvas id="padCanvas" data-i18n-aria="remoteDrawPad" aria-label="${escapeHtml(t.remoteDrawPad)}"></canvas>
+      </div>
+    </div>
+    <div class="tool-row" role="group" data-i18n-aria="remoteDrawTools" aria-label="${escapeHtml(t.remoteDrawTools)}">
+      <button id="penToolBtn" type="button" class="tool-btn active" data-tool="pen" data-i18n="remotePen">${escapeHtml(t.remotePen)}</button>
+      <button id="hiToolBtn" type="button" class="tool-btn" data-tool="highlighter" data-i18n="remoteHighlighter">${escapeHtml(t.remoteHighlighter)}</button>
+      <button id="eraserToolBtn" type="button" class="tool-btn" data-tool="eraser" data-i18n="remoteEraser">${escapeHtml(t.remoteEraser)}</button>
+    </div>
+    <div id="swatchRow" class="swatch-row" role="group" data-i18n-aria="remoteDrawColors" aria-label="${escapeHtml(t.remoteDrawColors)}">
+      <button type="button" class="swatch active" data-color="#E03A2B" style="--swatch:#E03A2B" data-i18n-aria="remoteColorVermilion" aria-label="${escapeHtml(t.remoteColorVermilion)}"></button>
+      <button type="button" class="swatch" data-color="#1E40FF" style="--swatch:#1E40FF" data-i18n-aria="remoteColorCobalt" aria-label="${escapeHtml(t.remoteColorCobalt)}"></button>
+      <button type="button" class="swatch" data-color="#F5C419" style="--swatch:#F5C419" data-i18n-aria="remoteColorYellow" aria-label="${escapeHtml(t.remoteColorYellow)}"></button>
+      <button type="button" class="swatch" data-color="#16A34A" style="--swatch:#16A34A" data-i18n-aria="remoteColorGreen" aria-label="${escapeHtml(t.remoteColorGreen)}"></button>
+      <button type="button" class="swatch" data-color="#111111" style="--swatch:#111111" data-i18n-aria="remoteColorInk" aria-label="${escapeHtml(t.remoteColorInk)}"></button>
+    </div>
+    <div class="draw-actions">
+      <button id="undoBtn" type="button" class="draw-act" data-i18n="remoteUndo">${escapeHtml(t.remoteUndo)}</button>
+      <button id="clearBtn" type="button" class="draw-act" data-i18n="remoteClear">${escapeHtml(t.remoteClear)}</button>
+      <button id="exitDrawBtn" type="button" class="draw-act" data-i18n="remoteExitDraw">${escapeHtml(t.remoteExitDraw)}</button>
+    </div>
+    <div class="draw-nav">
+      <button id="drawPrevBtn" type="button" class="nav-mini" data-i18n="remotePrev">${escapeHtml(t.remotePrev)}</button>
+      <button id="drawNextBtn" type="button" class="nav-mini" data-i18n="remoteNext">${escapeHtml(t.remoteNext)}</button>
+    </div>
+  </section>
 </main>
 <script>
 (()=>{
@@ -181,13 +271,31 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   const I18N_BUNDLE=${JSON.stringify(i18nBundle).replace(/</g, "\\u003c")};
   const SERVER_LANG=${JSON.stringify(lang)};
   const $=id=>document.getElementById(id);
-  const dot=$("dot"),docTitle=$("docTitle"),statusText=$("statusText");
+  const shell=$("shell"),dot=$("dot"),docTitle=$("docTitle"),statusText=$("statusText");
   const curPage=$("curPage"),totPage=$("totPage"),blackoutBtn=$("blackoutBtn");
   const jumpRow=$("jumpRow"),jumpInput=$("jumpInput");
+  const padStage=$("padStage"),padCanvas=$("padCanvas"),swatchRow=$("swatchRow");
   let ws=null,pingTimer=null,reconnTimer=null,hostCount=0,total=0;
   let uiLang=SERVER_LANG;
   let lastStatusKey="remoteConnecting";
   let titleLocked=false;
+  let lastPage=null;
+  let lastViewKey="";
+  let currentViewKey="single:0";
+  let stageAspect=16/9;
+  let pageNotes={};
+  let drawMode=false;
+  let drawTool="pen";
+  let penColor="#E03A2B";
+  let hiColor="#F5C419";
+  let hiPrimed=false;
+  let strokes=[];
+  let liveStroke=null;
+  let drawing=false;
+  let pendingPts=[];
+  let flushTimer=null;
+  let lastFlush=0;
+  const offscreen=document.createElement("canvas");
 
   function parseLangParam(raw){
     const v=String(raw||"").trim().toLowerCase().replace(/_/g,"-");
@@ -261,10 +369,279 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     dot.className="dot"+(kind==="ok"?" ok":kind==="err"?" err":"");
     statusText.textContent=t(key);
   }
+  function sendRaw(payload){
+    if(!ws||ws.readyState!==1){setStatus("err","remoteReconnect");connect();return false;}
+    ws.send(JSON.stringify(payload));
+    return true;
+  }
   function sendCmd(action,extra){
     vib();
-    if(!ws||ws.readyState!==1){setStatus("err","remoteReconnect");connect();return;}
-    ws.send(JSON.stringify(Object.assign({type:"cmd",action},extra||{})));
+    sendRaw(Object.assign({type:"cmd",action},extra||{}));
+  }
+  function currentColor(){return drawTool==="highlighter"?hiColor:penColor;}
+  function toolWidth(tool){return tool==="highlighter"?0.022:tool==="eraser"?0.034:0.0045;}
+  function toolAlpha(tool){return tool==="highlighter"?0.35:1;}
+  function newStrokeId(){return "s"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+
+  function layoutPad(){
+    const wrap=padStage.parentElement;
+    const maxW=Math.max(80,wrap.clientWidth-16);
+    const maxH=Math.max(80,wrap.clientHeight-16);
+    let w=maxW,h=w/stageAspect;
+    if(h>maxH){h=maxH;w=h*stageAspect;}
+    padStage.style.width=Math.floor(w)+"px";
+    padStage.style.height=Math.floor(h)+"px";
+    padStage.style.aspectRatio=String(stageAspect);
+    resizePadCanvas();
+  }
+  function resizePadCanvas(){
+    const rect=padStage.getBoundingClientRect();
+    const dpr=Math.min(window.devicePixelRatio||1,2.5);
+    const cssW=Math.max(1,rect.width),cssH=Math.max(1,rect.height);
+    padCanvas.style.width=cssW+"px";
+    padCanvas.style.height=cssH+"px";
+    const pw=Math.max(1,Math.round(cssW*dpr)),ph=Math.max(1,Math.round(cssH*dpr));
+    if(padCanvas.width!==pw||padCanvas.height!==ph){padCanvas.width=pw;padCanvas.height=ph;}
+    redrawPad();
+  }
+  function strokeWidthPx(stroke,cssW){
+    return Math.max(1.25,(Number(stroke.width)||toolWidth(stroke.tool))*cssW);
+  }
+  function traceStroke(ctx,pts,cssW,cssH){
+    if(!pts.length)return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x*cssW,pts[0].y*cssH);
+    if(pts.length===1){
+      ctx.lineTo(pts[0].x*cssW+0.01,pts[0].y*cssH);
+    }else{
+      for(let i=1;i<pts.length-1;i++){
+        const mx=((pts[i].x+pts[i+1].x)/2)*cssW;
+        const my=((pts[i].y+pts[i+1].y)/2)*cssH;
+        ctx.quadraticCurveTo(pts[i].x*cssW,pts[i].y*cssH,mx,my);
+      }
+      const last=pts[pts.length-1];
+      ctx.lineTo(last.x*cssW,last.y*cssH);
+    }
+    ctx.stroke();
+  }
+  function paintStroke(targetCtx,stroke,cssW,cssH,dpr){
+    const tool=stroke.tool==="highlighter"?"highlighter":stroke.tool==="eraser"?"eraser":"pen";
+    if(tool==="highlighter"){
+      offscreen.width=targetCtx.canvas.width;
+      offscreen.height=targetCtx.canvas.height;
+      const octx=offscreen.getContext("2d");
+      octx.setTransform(dpr,0,0,dpr,0,0);
+      octx.clearRect(0,0,cssW,cssH);
+      octx.lineCap="round";octx.lineJoin="round";
+      octx.strokeStyle=stroke.color;octx.globalAlpha=1;
+      octx.lineWidth=strokeWidthPx(stroke,cssW);
+      traceStroke(octx,stroke.points,cssW,cssH);
+      targetCtx.save();
+      targetCtx.setTransform(1,0,0,1,0,0);
+      targetCtx.globalCompositeOperation="source-over";
+      targetCtx.globalAlpha=0.35;
+      targetCtx.drawImage(offscreen,0,0);
+      targetCtx.restore();
+      targetCtx.setTransform(dpr,0,0,dpr,0,0);
+      return;
+    }
+    targetCtx.save();
+    targetCtx.lineCap="round";targetCtx.lineJoin="round";
+    targetCtx.lineWidth=strokeWidthPx(stroke,cssW);
+    if(tool==="eraser"){
+      targetCtx.globalCompositeOperation="destination-out";
+      targetCtx.strokeStyle="rgba(17,17,17,1)";
+      targetCtx.globalAlpha=1;
+    }else{
+      targetCtx.globalCompositeOperation="source-over";
+      targetCtx.strokeStyle=stroke.color;
+      targetCtx.globalAlpha=1;
+    }
+    traceStroke(targetCtx,stroke.points,cssW,cssH);
+    targetCtx.restore();
+  }
+  function redrawPad(){
+    const ctx=padCanvas.getContext("2d");
+    const dpr=Math.min(window.devicePixelRatio||1,2.5);
+    const cssW=padCanvas.width/dpr,cssH=padCanvas.height/dpr;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,padCanvas.width,padCanvas.height);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    for(const stroke of strokes)paintStroke(ctx,stroke,cssW,cssH,dpr);
+    if(liveStroke)paintStroke(ctx,liveStroke,cssW,cssH,dpr);
+  }
+  function cloneStrokes(list){
+    return (list||[]).map(s=>({id:s.id,tool:s.tool,color:s.color,width:s.width,alpha:s.alpha,viewKey:s.viewKey,points:(s.points||[]).map(p=>({x:p.x,y:p.y}))}));
+  }
+  function rememberCurrentNotes(){
+    if(currentViewKey)pageNotes[currentViewKey]=cloneStrokes(strokes);
+  }
+  function loadNotesForView(viewKey){
+    currentViewKey=viewKey||currentViewKey;
+    strokes=cloneStrokes(pageNotes[currentViewKey]||[]);
+    liveStroke=null;pendingPts=[];drawing=false;
+    redrawPad();
+  }
+  function clearLocalDrawings(){
+    strokes=[];liveStroke=null;pendingPts=[];drawing=false;
+    if(currentViewKey)pageNotes[currentViewKey]=[];
+    redrawPad();
+  }
+  function syncToolUi(){
+    document.querySelectorAll(".tool-btn").forEach(btn=>{
+      btn.classList.toggle("active",btn.getAttribute("data-tool")===drawTool);
+    });
+    swatchRow.classList.toggle("is-eraser",drawTool==="eraser");
+    const color=currentColor();
+    document.querySelectorAll(".swatch").forEach(btn=>{
+      btn.classList.toggle("active",btn.getAttribute("data-color")===color);
+    });
+  }
+  function setDrawMode(on){
+    drawMode=Boolean(on);
+    shell.classList.toggle("drawing",drawMode);
+    $("drawToggleBtn").classList.toggle("active",drawMode);
+    if(drawMode){layoutPad();syncToolUi();}
+  }
+  function normPoint(ev){
+    const rect=padCanvas.getBoundingClientRect();
+    const x=rect.width? (ev.clientX-rect.left)/rect.width : 0;
+    const y=rect.height? (ev.clientY-rect.top)/rect.height : 0;
+    return {x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))};
+  }
+  function flushMoves(force){
+    if(!liveStroke||!pendingPts.length)return;
+    const now=Date.now();
+    if(!force && now-lastFlush<20)return;
+    const pts=pendingPts.splice(0,pendingPts.length).map(p=>[p.x,p.y]);
+    lastFlush=now;
+    sendRaw({type:"draw_move",id:liveStroke.id,pts,viewKey:liveStroke.viewKey||currentViewKey});
+  }
+  function scheduleFlush(){
+    if(flushTimer)return;
+    flushTimer=setTimeout(()=>{flushTimer=null;flushMoves(true);},20);
+  }
+
+  padCanvas.addEventListener("pointerdown",ev=>{
+    if(!drawMode)return;
+    ev.preventDefault();
+    padCanvas.setPointerCapture(ev.pointerId);
+    const pt=normPoint(ev);
+    drawing=true;
+    liveStroke={
+      id:newStrokeId(),
+      tool:drawTool,
+      color:drawTool==="eraser"?"#111111":currentColor(),
+      width:toolWidth(drawTool),
+      alpha:toolAlpha(drawTool),
+      points:[pt]
+    };
+    pendingPts=[];
+    liveStroke.viewKey=currentViewKey;
+    sendRaw({type:"draw_start",id:liveStroke.id,x:pt.x,y:pt.y,color:liveStroke.color,tool:liveStroke.tool,width:liveStroke.width,alpha:liveStroke.alpha,viewKey:currentViewKey});
+    redrawPad();
+  });
+  padCanvas.addEventListener("pointermove",ev=>{
+    if(!drawing||!liveStroke)return;
+    ev.preventDefault();
+    const pt=normPoint(ev);
+    const last=liveStroke.points[liveStroke.points.length-1];
+    if(last && Math.hypot(pt.x-last.x,pt.y-last.y)<0.0015)return;
+    liveStroke.points.push(pt);
+    pendingPts.push(pt);
+    redrawPad();
+    scheduleFlush();
+  });
+  function endStroke(ev){
+    if(!drawing||!liveStroke)return;
+    if(ev)ev.preventDefault();
+    const pt=ev?normPoint(ev):liveStroke.points[liveStroke.points.length-1];
+    if(pt){
+      const last=liveStroke.points[liveStroke.points.length-1];
+      if(!last||last.x!==pt.x||last.y!==pt.y){liveStroke.points.push(pt);pendingPts.push(pt);}
+    }
+    flushMoves(true);
+    sendRaw({type:"draw_end",id:liveStroke.id,x:pt?pt.x:undefined,y:pt?pt.y:undefined,viewKey:liveStroke.viewKey||currentViewKey});
+    strokes.push(liveStroke);
+    liveStroke=null;drawing=false;pendingPts=[];
+    rememberCurrentNotes();
+    redrawPad();
+  }
+  padCanvas.addEventListener("pointerup",endStroke);
+  padCanvas.addEventListener("pointercancel",endStroke);
+
+  document.querySelectorAll(".tool-btn").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const next=btn.getAttribute("data-tool");
+      if(next==="highlighter" && !hiPrimed){hiColor="#F5C419";hiPrimed=true;}
+      drawTool=next==="highlighter"||next==="eraser"?next:"pen";
+      syncToolUi();
+    });
+  });
+  document.querySelectorAll(".swatch").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const color=btn.getAttribute("data-color");
+      if(drawTool==="highlighter")hiColor=color;
+      else {drawTool="pen";penColor=color;}
+      syncToolUi();
+    });
+  });
+  $("undoBtn").addEventListener("click",()=>{
+    vib();
+    if(liveStroke){liveStroke=null;drawing=false;pendingPts=[];}
+    else strokes.pop();
+    rememberCurrentNotes();
+    sendRaw({type:"draw_undo",viewKey:currentViewKey});
+    redrawPad();
+  });
+  $("clearBtn").addEventListener("click",()=>{
+    vib();
+    clearLocalDrawings();
+    sendRaw({type:"draw_clear",viewKey:currentViewKey});
+  });
+  $("exitDrawBtn").addEventListener("click",()=>setDrawMode(false));
+  $("drawToggleBtn").addEventListener("click",()=>setDrawMode(!drawMode));
+  $("drawPrevBtn").addEventListener("click",()=>sendCmd("prev"));
+  $("drawNextBtn").addEventListener("click",()=>sendCmd("next"));
+  window.addEventListener("resize",()=>{if(drawMode)layoutPad();});
+
+  function applyRemoteDraw(d){
+    const viewKey=d.viewKey||currentViewKey;
+    if(d.type==="draw_sync"){
+      pageNotes[viewKey]=cloneStrokes(d.strokes||[]);
+      if(viewKey===currentViewKey)loadNotesForView(viewKey);
+      return;
+    }
+    if(d.type==="draw_clear"){
+      pageNotes[viewKey]=[];
+      if(viewKey===currentViewKey)clearLocalDrawings();
+      return;
+    }
+    if(d.type==="draw_undo"){
+      if(viewKey===currentViewKey){strokes.pop();liveStroke=null;rememberCurrentNotes();redrawPad();}
+      else if(pageNotes[viewKey])pageNotes[viewKey].pop();
+      return;
+    }
+    if(d.type==="draw_start"){
+      liveStroke={id:d.id,tool:d.tool||"pen",color:d.color||"#E03A2B",width:d.width,alpha:d.alpha,viewKey,points:[{x:d.x,y:d.y}]};
+      if(viewKey===currentViewKey)redrawPad();
+      return;
+    }
+    if(d.type==="draw_move" && liveStroke && liveStroke.id===d.id && Array.isArray(d.pts)){
+      for(const pt of d.pts)liveStroke.points.push({x:pt[0],y:pt[1]});
+      if((liveStroke.viewKey||currentViewKey)===currentViewKey)redrawPad();
+      return;
+    }
+    if(d.type==="draw_end" && liveStroke && liveStroke.id===d.id){
+      if(Number.isFinite(d.x)&&Number.isFinite(d.y))liveStroke.points.push({x:d.x,y:d.y});
+      const key=liveStroke.viewKey||viewKey;
+      const bucket=pageNotes[key]||[];
+      bucket.push(liveStroke);
+      pageNotes[key]=bucket;
+      if(key===currentViewKey)strokes=cloneStrokes(bucket);
+      liveStroke=null;
+      redrawPad();
+    }
   }
 
   function connect(){
@@ -282,10 +659,25 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       let d;try{d=JSON.parse(ev.data);}catch{return;}
       if(d.type==="state"){
         if(d.title){titleLocked=true;docTitle.textContent=d.title;}
-        curPage.textContent=pad(d.page||1);
+        const page=Number(d.page)||1;
+        const viewKey=typeof d.viewKey==="string"&&d.viewKey?d.viewKey:("single:"+(page-1));
+        if(lastViewKey && lastViewKey!==viewKey){
+          rememberCurrentNotes();
+          loadNotesForView(viewKey);
+        }else{
+          currentViewKey=viewKey;
+        }
+        lastViewKey=viewKey;
+        lastPage=page;
+        curPage.textContent=pad(page);
         total=Number(d.total)||0;
         totPage.textContent=total>0?pad(total):"--";
         if(total>0)jumpInput.max=String(total);
+        const aspect=Number(d.aspect);
+        if(Number.isFinite(aspect)&&aspect>0.2&&aspect<5){
+          stageAspect=aspect;
+          if(drawMode)layoutPad();
+        }
         const on=Boolean(d.blackout);
         blackoutBtn.classList.toggle("active",on);
         blackoutBtn.classList.toggle("active-yellow",on);
@@ -294,6 +686,8 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
         hostCount=Number(d.hosts)||0;
         if(hostCount>0)setStatus("ok","remoteSynced");
         else setStatus("warn","remoteHostGone");
+      }else if(String(d.type||"").indexOf("draw_")===0){
+        applyRemoteDraw(d);
       }
     });
     ws.addEventListener("close",()=>{
@@ -324,7 +718,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   });
 
   async function keepAwake(){try{if(navigator.wakeLock)await navigator.wakeLock.request("screen");}catch{}}
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){keepAwake();if(!ws||ws.readyState>1)connect();}});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){keepAwake();if(!ws||ws.readyState>1)connect();if(drawMode)layoutPad();}});
   keepAwake();
   connect();
 })();

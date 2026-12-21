@@ -818,6 +818,18 @@ button { cursor: pointer; }
 }
 .remote-btn:hover { border-color: var(--ink); }
 .remote-btn.danger { color: #E03A2B; border-color: rgba(224, 58, 43, 0.35); }
+.draw-overlay {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 22;
+  pointer-events: none;
+  display: block;
+}
+.tb-btn.draw-clear { display: none; }
+.tb-btn.draw-clear.show { display: inline-flex; }
 .blackout-overlay {
   position: fixed;
   inset: 0;
@@ -909,6 +921,7 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
   </main>
 
   <div id="panOverlay" class="pan-overlay" data-i18n-aria="fbPan" aria-label="${escapeHtml(t.fbPan)}"></div>
+  <canvas id="drawOverlay" class="draw-overlay" aria-hidden="true"></canvas>
 
   <button id="sidePrevBtn" type="button" class="side-nav prev" data-i18n-title="fbPrev" data-i18n-title-suffix=" (←)" data-i18n-aria="fbPrev" title="${escapeHtml(t.fbPrev)} (←)" aria-label="${escapeHtml(t.fbPrev)}">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -947,6 +960,10 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
       <span id="spreadLabel" class="tb-label">${escapeHtml(t.fbSpread)}</span>
     </button>
+    <button id="clearDrawBtn" type="button" class="tb-btn draw-clear" data-i18n-title="fbClearDraw" data-i18n-aria="fbClearDraw" title="${escapeHtml(t.fbClearDraw)}" aria-label="${escapeHtml(t.fbClearDraw)}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H8l-5.5-5.5a2 2 0 0 1 0-2.8L13.2 1l7.3 7.3a2 2 0 0 1 0 2.8L13 20"/><path d="M6.5 13.5 12 19"/></svg>
+      <span class="tb-label" data-i18n="fbClearDraw">${escapeHtml(t.fbClearDraw)}</span>
+    </button>
     <button id="remoteBtn" type="button" class="tb-btn" data-i18n-title="fbRemote" data-i18n-title-suffix=" (R)" data-i18n-aria="fbRemote" title="${escapeHtml(t.fbRemote)} (R)" aria-label="${escapeHtml(t.fbRemote)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="1.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
       <span class="tb-label" data-i18n="fbRemote">${escapeHtml(t.fbRemote)}</span>
@@ -964,6 +981,10 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <span class="tb-label" data-i18n="fbDownload">${escapeHtml(t.fbDownload)}</span>
     </a>
+    <button id="downloadNotesBtn" type="button" class="tb-btn" data-i18n-title="fbDownloadNotes" data-i18n-aria="fbDownloadNotes" title="${escapeHtml(t.fbDownloadNotes)}" aria-label="${escapeHtml(t.fbDownloadNotes)}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 17h5"/></svg>
+      <span class="tb-label" data-i18n="fbDownloadNotes">${escapeHtml(t.fbDownloadNotes)}</span>
+    </button>
   </nav>
 
   <div id="drawerBackdrop" class="drawer-backdrop"></div>
@@ -1170,6 +1191,9 @@ const remoteDisconnectBtn = $("remoteDisconnectBtn");
 const remoteCloseBtn = $("remoteCloseBtn");
 const blackoutOverlay = $("blackoutOverlay");
 const ambientBtn = $("ambientBtn");
+const drawOverlay = $("drawOverlay");
+const clearDrawBtn = $("clearDrawBtn");
+const downloadNotesBtn = $("downloadNotesBtn");
 
 function parseVideoUrl(raw) {
   try {
@@ -1330,6 +1354,7 @@ function applyZoom() {
   zoomOutBtn.disabled = zoom <= 1;
   zoomInBtn.disabled = zoom >= 3;
   panOverlay.classList.toggle("active", zoom > 1);
+  if (typeof layoutDrawOverlay === "function") layoutDrawOverlay();
 }
 
 function resetZoom() {
@@ -1356,11 +1381,14 @@ function updateBookPresentation() {
   else bookFrame.style.transform = "";
 }
 
+let lastViewKey = "";
 function updateNavUi() {
   pageInput.value = padPage(currentPage + 1);
   pageTotalEl.textContent = padPage(totalPages);
   updateBookPresentation();
+  if (typeof syncNotesForCurrentView === "function") syncNotesForCurrentView();
   if (typeof sendRemoteState === "function") sendRemoteState();
+  if (typeof layoutDrawOverlay === "function") layoutDrawOverlay();
   const atStart = currentPage <= 0;
   const atEnd = currentPage >= totalPages - 1;
   prevBtn.disabled = atStart;
@@ -1586,6 +1614,7 @@ function mountFlipbook(startPage = 0, force = false) {
   currentPage = startPage;
   updateNavUi();
   updateBookPresentation();
+  if (typeof layoutDrawOverlay === "function") layoutDrawOverlay();
   return ensureWindowRendered(currentPage);
 }
 
@@ -1734,6 +1763,40 @@ function genRoomId() {
   return Array.from(arr, (b) => chars[b % chars.length]).join("");
 }
 
+function visibleStageRect() {
+  const twoUp = canUseSpread() && spreadMode;
+  const last = Math.max(0, totalPages - 1);
+  const coverAlone = twoUp && currentPage === 0;
+  const backAlone = twoUp && currentPage === last && totalPages % 2 === 0;
+  if ((coverAlone || backAlone) && pageElements[currentPage]) {
+    const r = pageElements[currentPage].getBoundingClientRect();
+    if (r.width > 2 && r.height > 2) return r;
+  }
+  if (bookFrame) return bookFrame.getBoundingClientRect();
+  return { left: 0, top: 0, width: 1, height: 1 };
+}
+
+function visibleStageAspect() {
+  const r = visibleStageRect();
+  return r.height > 0 ? r.width / r.height : (bookH > 0 ? bookW / bookH : 16 / 9);
+}
+
+function visiblePageIndices() {
+  const twoUp = canUseSpread() && spreadMode;
+  const last = Math.max(0, totalPages - 1);
+  if (!twoUp) return [currentPage];
+  if (currentPage === 0) return [0];
+  if (currentPage === last && totalPages % 2 === 0) return [last];
+  const left = currentPage;
+  const right = Math.min(last, currentPage + 1);
+  return left === right ? [left] : [left, right];
+}
+
+function currentViewKey() {
+  const spread = canUseSpread() && spreadMode && visiblePageIndices().length > 1;
+  return (spread ? "spread:" : "single:") + currentPage;
+}
+
 function sendRemoteState() {
   if (!remoteWs || remoteWs.readyState !== 1) return;
   try {
@@ -1742,9 +1805,227 @@ function sendRemoteState() {
       page: currentPage + 1,
       total: totalPages,
       title: CFG.title,
-      blackout: blackoutOn
+      blackout: blackoutOn,
+      aspect: visibleStageAspect(),
+      viewKey: currentViewKey(),
+      spread: visiblePageIndices().length > 1,
+      pages: visiblePageIndices()
     }));
   } catch {}
+}
+
+function sendDrawSync() {
+  if (!remoteWs || remoteWs.readyState !== 1) return;
+  try {
+    remoteWs.send(JSON.stringify({
+      type: "draw_sync",
+      viewKey: currentViewKey(),
+      strokes: drawStrokes
+    }));
+  } catch {}
+}
+
+let drawStrokes = [];
+let liveDrawStroke = null;
+let pageNotes = {};
+const drawOffscreen = document.createElement("canvas");
+
+function cloneStrokes(list) {
+  return (list || []).map((stroke) => ({
+    id: stroke.id,
+    tool: stroke.tool,
+    color: stroke.color,
+    width: stroke.width,
+    alpha: stroke.alpha,
+    viewKey: stroke.viewKey,
+    points: (stroke.points || []).map((pt) => ({ x: pt.x, y: pt.y }))
+  }));
+}
+function rememberCurrentNotes() {
+  pageNotes[currentViewKey()] = cloneStrokes(drawStrokes);
+}
+function syncNotesForCurrentView() {
+  const key = currentViewKey();
+  if (lastViewKey && lastViewKey !== key) {
+    pageNotes[lastViewKey] = cloneStrokes(drawStrokes);
+    liveDrawStroke = null;
+  }
+  if (lastViewKey !== key) {
+    lastViewKey = key;
+    drawStrokes = cloneStrokes(pageNotes[key] || []);
+    liveDrawStroke = null;
+    redrawDrawOverlay();
+  }
+}
+
+function toolWidth(tool) {
+  return tool === "highlighter" ? 0.022 : tool === "eraser" ? 0.034 : 0.0045;
+}
+function strokeWidthPx(stroke, cssW) {
+  return Math.max(1.25, (Number(stroke.width) || toolWidth(stroke.tool)) * cssW);
+}
+function traceStroke(ctx, pts, cssW, cssH) {
+  if (!pts.length) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x * cssW, pts[0].y * cssH);
+  if (pts.length === 1) {
+    ctx.lineTo(pts[0].x * cssW + 0.01, pts[0].y * cssH);
+  } else {
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = ((pts[i].x + pts[i + 1].x) / 2) * cssW;
+      const my = ((pts[i].y + pts[i + 1].y) / 2) * cssH;
+      ctx.quadraticCurveTo(pts[i].x * cssW, pts[i].y * cssH, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    ctx.lineTo(last.x * cssW, last.y * cssH);
+  }
+  ctx.stroke();
+}
+function paintStroke(targetCtx, stroke, cssW, cssH, dpr) {
+  const tool = stroke.tool === "highlighter" ? "highlighter" : stroke.tool === "eraser" ? "eraser" : "pen";
+  if (tool === "highlighter") {
+    drawOffscreen.width = targetCtx.canvas.width;
+    drawOffscreen.height = targetCtx.canvas.height;
+    const octx = drawOffscreen.getContext("2d");
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.clearRect(0, 0, cssW, cssH);
+    octx.lineCap = "round";
+    octx.lineJoin = "round";
+    octx.strokeStyle = stroke.color;
+    octx.globalAlpha = 1;
+    octx.lineWidth = strokeWidthPx(stroke, cssW);
+    traceStroke(octx, stroke.points, cssW, cssH);
+    targetCtx.save();
+    targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+    targetCtx.globalCompositeOperation = "source-over";
+    targetCtx.globalAlpha = 0.35;
+    targetCtx.drawImage(drawOffscreen, 0, 0);
+    targetCtx.restore();
+    targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return;
+  }
+  targetCtx.save();
+  targetCtx.lineCap = "round";
+  targetCtx.lineJoin = "round";
+  targetCtx.lineWidth = strokeWidthPx(stroke, cssW);
+  if (tool === "eraser") {
+    targetCtx.globalCompositeOperation = "destination-out";
+    targetCtx.strokeStyle = "rgba(17,17,17,1)";
+    targetCtx.globalAlpha = 1;
+  } else {
+    targetCtx.globalCompositeOperation = "source-over";
+    targetCtx.strokeStyle = stroke.color;
+    targetCtx.globalAlpha = 1;
+  }
+  traceStroke(targetCtx, stroke.points, cssW, cssH);
+  targetCtx.restore();
+}
+function updateClearDrawBtn() {
+  const hasInk = drawStrokes.length > 0 || Boolean(liveDrawStroke);
+  if (clearDrawBtn) clearDrawBtn.classList.toggle("show", hasInk);
+}
+function redrawDrawOverlay() {
+  if (!drawOverlay) return;
+  const ctx = drawOverlay.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const cssW = drawOverlay.width / dpr;
+  const cssH = drawOverlay.height / dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, drawOverlay.width, drawOverlay.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const stroke of drawStrokes) paintStroke(ctx, stroke, cssW, cssH, dpr);
+  if (liveDrawStroke) paintStroke(ctx, liveDrawStroke, cssW, cssH, dpr);
+  updateClearDrawBtn();
+}
+function layoutDrawOverlay() {
+  if (!drawOverlay) return;
+  const r = visibleStageRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  drawOverlay.style.left = r.left + "px";
+  drawOverlay.style.top = r.top + "px";
+  drawOverlay.style.width = Math.max(0, r.width) + "px";
+  drawOverlay.style.height = Math.max(0, r.height) + "px";
+  const pw = Math.max(1, Math.round(Math.max(1, r.width) * dpr));
+  const ph = Math.max(1, Math.round(Math.max(1, r.height) * dpr));
+  if (drawOverlay.width !== pw || drawOverlay.height !== ph) {
+    drawOverlay.width = pw;
+    drawOverlay.height = ph;
+  }
+  redrawDrawOverlay();
+}
+function clearLiveDrawings(broadcast) {
+  drawStrokes = [];
+  liveDrawStroke = null;
+  pageNotes[currentViewKey()] = [];
+  redrawDrawOverlay();
+  if (broadcast && remoteWs && remoteWs.readyState === 1) {
+    try { remoteWs.send(JSON.stringify({ type: "draw_clear", viewKey: currentViewKey() })); } catch {}
+  }
+}
+function applyRemoteDraw(d) {
+  if (!d || typeof d !== "object") return;
+  const viewKey = typeof d.viewKey === "string" ? d.viewKey : currentViewKey();
+  if (d.type === "draw_sync") {
+    pageNotes[viewKey] = cloneStrokes(d.strokes || []);
+    if (viewKey === currentViewKey()) {
+      drawStrokes = cloneStrokes(pageNotes[viewKey]);
+      liveDrawStroke = null;
+      redrawDrawOverlay();
+    }
+    return;
+  }
+  if (viewKey !== currentViewKey() && d.type !== "draw_clear" && d.type !== "draw_undo") {
+    const bucket = pageNotes[viewKey] || [];
+    if (d.type === "draw_end" && liveDrawStroke && liveDrawStroke.id === d.id) {
+      bucket.push(liveDrawStroke);
+      pageNotes[viewKey] = bucket;
+      liveDrawStroke = null;
+    }
+    return;
+  }
+  if (d.type === "draw_clear") {
+    if (!d.viewKey || d.viewKey === currentViewKey()) clearLiveDrawings(false);
+    else pageNotes[d.viewKey] = [];
+    return;
+  }
+  if (d.type === "draw_undo") {
+    if (!d.viewKey || d.viewKey === currentViewKey()) {
+      drawStrokes.pop();
+      liveDrawStroke = null;
+      rememberCurrentNotes();
+      redrawDrawOverlay();
+    } else if (pageNotes[d.viewKey]) {
+      pageNotes[d.viewKey].pop();
+    }
+    return;
+  }
+  if (d.type === "draw_start") {
+    liveDrawStroke = {
+      id: d.id,
+      tool: d.tool === "highlighter" || d.tool === "eraser" ? d.tool : "pen",
+      color: d.color || "#E03A2B",
+      width: d.width,
+      alpha: d.alpha,
+      viewKey,
+      points: [{ x: Number(d.x) || 0, y: Number(d.y) || 0 }]
+    };
+    layoutDrawOverlay();
+    return;
+  }
+  if (d.type === "draw_move" && liveDrawStroke && liveDrawStroke.id === d.id && Array.isArray(d.pts)) {
+    for (const pt of d.pts) liveDrawStroke.points.push({ x: Number(pt[0]) || 0, y: Number(pt[1]) || 0 });
+    redrawDrawOverlay();
+    return;
+  }
+  if (d.type === "draw_end" && liveDrawStroke && liveDrawStroke.id === d.id) {
+    if (Number.isFinite(Number(d.x)) && Number.isFinite(Number(d.y))) {
+      liveDrawStroke.points.push({ x: Number(d.x), y: Number(d.y) });
+    }
+    drawStrokes.push(liveDrawStroke);
+    liveDrawStroke = null;
+    rememberCurrentNotes();
+    redrawDrawOverlay();
+  }
 }
 
 function setBlackout(next) {
@@ -1787,6 +2068,7 @@ function connectRemoteHost() {
     try { d = JSON.parse(ev.data); } catch { return; }
     if (d.type === "sync_req") {
       sendRemoteState();
+      sendDrawSync();
     } else if (d.type === "peers") {
       const prev = remoteCtrls;
       remoteCtrls = Number(d.ctrls) || 0;
@@ -1795,6 +2077,7 @@ function connectRemoteHost() {
         remoteModal.classList.remove("open");
         showToast(t("fbRemoteOn"));
         sendRemoteState();
+        sendDrawSync();
       } else if (prev > 0 && remoteCtrls === 0) {
         showToast(t("fbRemoteOff"));
       }
@@ -1811,6 +2094,8 @@ function connectRemoteHost() {
       } else if (d.action === "fullscreen") {
         toggleFullscreen();
       }
+    } else if (String(d.type || "").indexOf("draw_") === 0) {
+      applyRemoteDraw(d);
     }
   });
   remoteWs.addEventListener("close", () => {
@@ -1842,6 +2127,131 @@ function disconnectRemote() {
   showToast(t("fbRemoteClosed"));
 }
 
+clearDrawBtn.addEventListener("click", () => { clearLiveDrawings(true); showUi(); });
+
+function notesHaveInk() {
+  rememberCurrentNotes();
+  return Object.values(pageNotes).some((strokes) => Array.isArray(strokes) && strokes.length);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function loadPdfLib() {
+  if (window.PDFLib && window.PDFLib.PDFDocument) return window.PDFLib;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("pdf-lib"));
+    document.head.appendChild(script);
+  });
+  if (!window.PDFLib || !window.PDFLib.PDFDocument) throw new Error("pdf-lib");
+  return window.PDFLib;
+}
+
+function renderNotesCanvas(strokes, aspect) {
+  const cssW = 1800;
+  const cssH = Math.max(1, Math.round(cssW / Math.max(0.2, aspect || 1)));
+  const dpr = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const stroke of strokes || []) paintStroke(ctx, stroke, cssW, cssH, dpr);
+  return canvas;
+}
+
+function canvasToPngBytes(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(async (blob) => {
+      if (!blob) return reject(new Error("png"));
+      resolve(new Uint8Array(await blob.arrayBuffer()));
+    }, "image/png");
+  });
+}
+
+function cropCanvas(src, sx, sy, sw, sh) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(sw));
+  canvas.height = Math.max(1, Math.round(sh));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function noteRecordPages(viewKey) {
+  const [mode, raw] = String(viewKey || "").split(":");
+  const page = Math.max(0, Number(raw) || 0);
+  const last = Math.max(0, totalPages - 1);
+  if (mode !== "spread") return [Math.min(last, page)];
+  if (page === 0) return [0];
+  if (page === last && totalPages % 2 === 0) return [last];
+  const right = Math.min(last, page + 1);
+  return page === right ? [page] : [page, right];
+}
+
+async function stampCanvasOnPage(pdfDoc, PDFLib, pageIndex, canvas) {
+  const page = pdfDoc.getPage(pageIndex);
+  if (!page) return;
+  const png = await pdfDoc.embedPng(await canvasToPngBytes(canvas));
+  const { width, height } = page.getSize();
+  page.drawImage(png, { x: 0, y: 0, width, height });
+}
+
+async function downloadAnnotatedPdf() {
+  if (!downloadNotesBtn) return;
+  downloadNotesBtn.disabled = true;
+  showToast(t("fbDownloadNotesBusy"));
+  try {
+    rememberCurrentNotes();
+    const filenameBase = (CFG.filename || "slides.pdf").replace(/\.pdf$/i, "");
+    if (!notesHaveInk()) {
+      const res = await fetch(CFG.pdfUrl);
+      if (!res.ok) throw new Error("pdf");
+      downloadBlob(await res.blob(), filenameBase + ".pdf");
+      showToast(t("fbDownloadNotesOrig"));
+      return;
+    }
+    const PDFLib = await loadPdfLib();
+    const src = await fetch(CFG.pdfUrl);
+    if (!src.ok) throw new Error("pdf");
+    const pdfDoc = await PDFLib.PDFDocument.load(await src.arrayBuffer());
+    const pageAspect = aspectRatio > 0 ? aspectRatio : 16 / 9;
+    for (const [viewKey, strokes] of Object.entries(pageNotes)) {
+      if (!Array.isArray(strokes) || !strokes.length) continue;
+      const pages = noteRecordPages(viewKey).filter((idx) => idx >= 0 && idx < pdfDoc.getPageCount());
+      if (!pages.length) continue;
+      const spread = viewKey.startsWith("spread:") && pages.length > 1;
+      const canvas = renderNotesCanvas(strokes, spread ? pageAspect * 2 : pageAspect);
+      if (!spread) {
+        await stampCanvasOnPage(pdfDoc, PDFLib, pages[0], canvas);
+      } else {
+        const half = canvas.width / 2;
+        await stampCanvasOnPage(pdfDoc, PDFLib, pages[0], cropCanvas(canvas, 0, 0, half, canvas.height));
+        await stampCanvasOnPage(pdfDoc, PDFLib, pages[1], cropCanvas(canvas, half, 0, canvas.width - half, canvas.height));
+      }
+    }
+    const bytes = await pdfDoc.save();
+    downloadBlob(new Blob([bytes], { type: "application/pdf" }), filenameBase + "-notes.pdf");
+  } catch (err) {
+    console.error("annotated pdf export failed", err);
+    showToast(t("fbDownloadNotesFail"));
+  } finally {
+    downloadNotesBtn.disabled = false;
+  }
+}
+
+downloadNotesBtn.addEventListener("click", () => { downloadAnnotatedPdf(); showUi(); });
 remoteBtn.addEventListener("click", openRemoteModal);
 remoteCloseBtn.addEventListener("click", () => { remoteModal.classList.remove("open"); showUi(); });
 remoteModal.addEventListener("click", (e) => { if (e.target === remoteModal) { remoteModal.classList.remove("open"); showUi(); } });
@@ -1917,6 +2327,7 @@ panOverlay.addEventListener("pointermove", (e) => {
   panX = panDrag.origX + (e.clientX - panDrag.startX);
   panY = panDrag.origY + (e.clientY - panDrag.startY);
   applyZoom();
+  layoutDrawOverlay();
 });
 function endPan(e) {
   if (!panDrag || e.pointerId !== panDrag.id) return;
@@ -1987,6 +2398,7 @@ document.addEventListener("keydown", (e) => {
     else if (videoModal.classList.contains("open")) closeVideoLightbox();
     else if (thumbDrawer.classList.contains("open")) closeDrawer();
     else if (zoom > 1) resetZoom();
+    else if (drawStrokes.length || liveDrawStroke) clearLiveDrawings(true);
   }
 });
 
@@ -1997,15 +2409,18 @@ window.addEventListener("mousemove", () => showUi());
 window.addEventListener("touchstart", () => showUi(), { passive: true });
 function handleViewportChange() {
   updateFsIcon();
+  layoutDrawOverlay();
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (pdfDoc) mountFlipbook(currentPage, true); }, 150);
+  resizeTimer = setTimeout(() => { if (pdfDoc) mountFlipbook(currentPage, true); layoutDrawOverlay(); sendRemoteState(); }, 150);
 }
 document.addEventListener("fullscreenchange", handleViewportChange);
 document.addEventListener("webkitfullscreenchange", handleViewportChange);
 window.addEventListener("resize", () => {
+  layoutDrawOverlay();
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (pdfDoc) mountFlipbook(currentPage, false); }, 180);
+  resizeTimer = setTimeout(() => { if (pdfDoc) mountFlipbook(currentPage, false); layoutDrawOverlay(); sendRemoteState(); }, 180);
 });
+zoomLayer.addEventListener("transitionend", () => layoutDrawOverlay());
 
 function showLoadFailure(detail) {
   window.__linkdeckFlipReady = true;
