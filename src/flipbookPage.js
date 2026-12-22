@@ -749,6 +749,60 @@ button { cursor: pointer; }
   transform: translateX(-50%) translateY(0);
 }
 
+.pdf-save-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(12px);
+  z-index: 70;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  width: min(520px, calc(100vw - 24px));
+  padding: 10px 12px;
+  background: #FFFFFF;
+  color: #181818;
+  border: 1px solid #E4E2DC;
+  border-radius: 2px;
+  box-shadow: 0 12px 32px rgba(24, 24, 24, 0.12);
+}
+.pdf-save-bar.show {
+  display: flex;
+  transform: translateX(-50%) translateY(0);
+}
+.pdf-save-bar .pdf-save-msg {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #181818;
+}
+.pdf-save-bar .pdf-save-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  background: #181818;
+  color: #FFFFFF;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 2px;
+}
+.pdf-save-bar .pdf-save-close {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #E4E2DC;
+  background: #F6F5F1;
+  color: #6B6B6B;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 2px;
+}
+
 .remote-dot {
   width: 6px;
   height: 6px;
@@ -1041,6 +1095,11 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="pdfSaveBar" class="pdf-save-bar" role="dialog" aria-live="polite" hidden>
+    <span class="pdf-save-msg" id="pdfSaveMsg" data-i18n="fbDownloadNotesReady">${escapeHtml(t.fbDownloadNotesReady)}</span>
+    <a class="pdf-save-link" id="pdfSaveLink" href="#" download data-i18n="fbDownloadNotesSave">${escapeHtml(t.fbDownloadNotesSave)}</a>
+    <button type="button" class="pdf-save-close" id="pdfSaveClose" data-i18n="close">${escapeHtml(t.close)}</button>
+  </div>
 </div>
 
 <script src="/_remote/qr.js"></script>
@@ -1904,7 +1963,13 @@ function sendRemoteState() {
       deck: deckItems,
       bookmarks: bookmarkPages,
       boardTheme: currentBoardTheme(),
-      zoom: { scale: zoom, cx: 0.5, cy: 0.5 }
+      zoom: {
+        scale: zoom,
+        cx: zoom > 1.001 && bookW ? Math.max(0, Math.min(1, 0.5 - panX / (bookW * zoom))) : 0.5,
+        cy: zoom > 1.001 && bookH ? Math.max(0, Math.min(1, 0.5 - panY / (bookH * zoom))) : 0.5,
+        panX,
+        panY
+      }
     }));
   } catch {}
 }
@@ -2265,15 +2330,65 @@ function notesHaveInk() {
   return hasNotes || hasBoards;
 }
 
+let pdfSaveUrl = "";
+let pdfSaveTimer = null;
+const pdfSaveBar = $("pdfSaveBar");
+const pdfSaveLink = $("pdfSaveLink");
+const pdfSaveClose = $("pdfSaveClose");
+
+function revokePdfSaveUrl() {
+  if (pdfSaveUrl) {
+    try { URL.revokeObjectURL(pdfSaveUrl); } catch {}
+    pdfSaveUrl = "";
+  }
+  clearTimeout(pdfSaveTimer);
+  pdfSaveTimer = null;
+}
+
+function hidePdfSaveBar() {
+  if (pdfSaveBar) {
+    pdfSaveBar.classList.remove("show");
+    pdfSaveBar.hidden = true;
+  }
+  if (pdfSaveLink) {
+    pdfSaveLink.removeAttribute("href");
+    pdfSaveLink.removeAttribute("download");
+  }
+  revokePdfSaveUrl();
+}
+
+function showPdfSaveBar(blob, filename) {
+  hidePdfSaveBar();
+  pdfSaveUrl = URL.createObjectURL(blob);
+  if (pdfSaveLink) {
+    pdfSaveLink.href = pdfSaveUrl;
+    pdfSaveLink.download = filename;
+    pdfSaveLink.target = "_blank";
+    pdfSaveLink.rel = "noopener";
+  }
+  if (pdfSaveBar) {
+    pdfSaveBar.hidden = false;
+    pdfSaveBar.classList.add("show");
+  }
+  pdfSaveTimer = setTimeout(hidePdfSaveBar, 120000);
+  return pdfSaveUrl;
+}
+
 function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
+  const url = showPdfSaveBar(blob, filename);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+if (pdfSaveClose) pdfSaveClose.addEventListener("click", hidePdfSaveBar);
+if (pdfSaveLink) {
+  pdfSaveLink.addEventListener("click", () => {
+    showUi(true);
+  });
 }
 
 async function loadPdfLib() {
@@ -2366,6 +2481,7 @@ async function downloadAnnotatedPdf() {
       if (!res.ok) throw new Error("pdf");
       downloadBlob(await res.blob(), filenameBase + ".pdf");
       showToast(t("fbDownloadNotesOrig"));
+      showUi(true);
       return;
     }
     const PDFLib = await loadPdfLib();
@@ -2404,6 +2520,8 @@ async function downloadAnnotatedPdf() {
     }
     const bytes = await pdfDocOut.save();
     downloadBlob(new Blob([bytes], { type: "application/pdf" }), filenameBase + "-notes.pdf");
+    showToast(t("fbDownloadNotesReady"));
+    showUi(true);
   } catch (err) {
     console.error("annotated pdf export failed", err);
     showToast(t("fbDownloadNotesFail"));

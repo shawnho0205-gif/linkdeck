@@ -305,11 +305,15 @@ function sanitizeAnnot(data, role, fallbackViewKey) {
   }
   if (type === "zoom") {
     if (role !== "ctrl" && role !== "host") return null;
+    const panX = Number(data.panX);
+    const panY = Number(data.panY);
     return {
       type,
       scale: clampZoom(data.scale),
       cx: clamp01(data.cx) ?? 0.5,
       cy: clamp01(data.cy) ?? 0.5,
+      panX: Number.isFinite(panX) ? Math.round(panX * 100) / 100 : 0,
+      panY: Number.isFinite(panY) ? Math.round(panY * 100) / 100 : 0,
       viewKey
     };
   }
@@ -413,9 +417,21 @@ export class RemoteRoom extends DurableObject {
     return { type: "deck_sync", deck, bookmarks, pdfCount };
   }
 
+  async notesAllPayload() {
+    const keys = await this.ctx.storage.get("noteKeys") || [];
+    const notes = {};
+    for (const key of Array.isArray(keys) ? keys : []) {
+      const viewKey = sanitizeViewKey(key);
+      if (!viewKey) continue;
+      notes[viewKey] = await this.loadNotes(viewKey);
+    }
+    return { type: "notes_all", notes };
+  }
+
   async sendSync(ws, viewKey) {
     try { ws.send(json(await this.syncPayload(viewKey))); } catch {}
     try { ws.send(json(await this.deckPayload())); } catch {}
+    try { ws.send(json(await this.notesAllPayload())); } catch {}
     const zoom = await this.ctx.storage.get("lastZoom");
     if (zoom) {
       try { ws.send(json(zoom)); } catch {}
@@ -584,6 +600,11 @@ export class RemoteRoom extends DurableObject {
       try { ws.send(json({ type: "pong" })); } catch {}
       return;
     }
+    if (data.type === "notes_req") {
+      if (att.role !== "ctrl" && att.role !== "host") return;
+      try { ws.send(json(await this.notesAllPayload())); } catch {}
+      return;
+    }
     if (att.role === "host" && data.type === "state") {
       const prev = await this.ctx.storage.get("lastState");
       const aspectRaw = Number(data.aspect);
@@ -620,7 +641,9 @@ export class RemoteRoom extends DurableObject {
         zoom: data.zoom && typeof data.zoom === "object" ? {
           scale: clampZoom(data.zoom.scale),
           cx: clamp01(data.zoom.cx) ?? 0.5,
-          cy: clamp01(data.zoom.cy) ?? 0.5
+          cy: clamp01(data.zoom.cy) ?? 0.5,
+          panX: Number.isFinite(Number(data.zoom.panX)) ? Math.round(Number(data.zoom.panX) * 100) / 100 : 0,
+          panY: Number.isFinite(Number(data.zoom.panY)) ? Math.round(Number(data.zoom.panY) * 100) / 100 : 0
         } : undefined
       };
       await this.ctx.storage.put("lastState", state);
