@@ -127,6 +127,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 .primary{
   display:flex;align-items:stretch;gap:0;flex-shrink:0;
   padding:8px 0 max(10px,env(safe-area-inset-bottom));
+  position:relative;z-index:70;
 }
 .dock-wrap{position:relative;flex:1;min-width:0;display:flex}
 .dock-scroll{
@@ -147,6 +148,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   color:var(--ink);font:inherit;font-size:9px;font-weight:600;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;
   padding:0 2px;scroll-snap-align:start;white-space:nowrap;
+  touch-action:manipulation;
 }
 .p-btn span{max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap;line-height:1.15;letter-spacing:-.01em}
 .p-btn.active{background:var(--ink);border-color:var(--ink);color:#FFF}
@@ -160,15 +162,16 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 }
 .dock-more.p-btn{background:var(--surface);border:1px solid var(--line);border-left:1px solid var(--line);border-radius:2px}
 
-.more-backdrop{position:fixed;inset:0;background:rgba(17,17,17,.22);opacity:0;pointer-events:none;z-index:40;transition:opacity .18s ease}
+.more-backdrop{position:fixed;inset:0;bottom:calc(72px + max(10px,env(safe-area-inset-bottom)));background:rgba(17,17,17,.22);opacity:0;pointer-events:none;z-index:80;transition:opacity .18s ease}
 .more-backdrop.open{opacity:1;pointer-events:auto}
 .more-sheet{
-  position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:min(86dvh,720px);
+  position:fixed;left:0;right:0;bottom:calc(72px + max(10px,env(safe-area-inset-bottom)));z-index:90;max-height:min(78dvh,680px);
   background:#FFFcf8;border-top:1px solid var(--line);border-radius:12px 12px 0 0;
-  transform:translateY(110%);transition:transform .22s cubic-bezier(.22,1,.36,1);
+  transform:translateY(calc(110% + 96px));transition:transform .22s cubic-bezier(.22,1,.36,1);
   display:flex;flex-direction:column;padding:10px 12px max(14px,env(safe-area-inset-bottom));
+  pointer-events:none;
 }
-.more-sheet.open{transform:translateY(0)}
+.more-sheet.open{transform:translateY(0);pointer-events:auto}
 .more-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .more-title{font-size:14px;font-weight:650}
 .more-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
@@ -935,16 +938,47 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     $("drawSwatches").classList.toggle("is-eraser",drawTool==="eraser");
     updateDockState();
   }
-  function setMode(next){
-    if(mode==="laser"&&next!=="laser")sendRaw({type:"laser",on:false,viewKey:currentViewKey});
-    mode=next;
+  function releasePointerCaptureSafe(el,pointerId){
+    if(!el||pointerId==null)return;
+    try{
+      if(!el.hasPointerCapture||el.hasPointerCapture(pointerId))el.releasePointerCapture(pointerId);
+    }catch{}
+  }
+  function releaseStagePointers(){
+    const ids=[...pointers.keys()];
+    for(const id of ids){
+      releasePointerCaptureSafe(stage,id);
+      stage.querySelectorAll(".nav-hit").forEach(hit=>releasePointerCaptureSafe(hit,id));
+    }
+  }
+  function resetGestureState(){
+    drawing=false;
+    liveStroke=null;
+    liveMask=null;
+    textDrag=null;
+    maskDrag=null;
+    panDrag=null;
+    pinch=null;
+    pendingPts=[];
+    releaseStagePointers();
+    pointers.clear();
     cancelPageSwipe();
+  }
+  function setMode(next){
+    if((mode==="laser"||laser.on)&&next!=="laser"){
+      laser.on=false;
+      sendRaw({type:"laser",on:false,viewKey:currentViewKey});
+      redrawInk();
+    }
+    resetGestureState();
+    mode=next;
     shell.classList.toggle("mode-browse",mode==="browse");
     shell.classList.toggle("show-draw",mode==="draw");
     shell.classList.toggle("show-annot",mode==="annot");
     updateDockState();
-    if(mode!=="annot")closeComposer(false);
+    if(next!=="annot")closeComposer(false);
     layoutStage();
+    redrawInk();
   }
   function openMore(){
     moreSheet.classList.add("open");
@@ -962,19 +996,41 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     $("modeMore").classList.remove("active");
   }
   function runDockTool(id){
-    if(id==="browse"||id==="laser"||id==="annot"){
+    if(id==="browse"){
       closeMore();
-      setMode(id);
+      setMode("browse");
+      return;
+    }
+    if(id==="laser"){
+      closeMore();
+      setMode(mode==="laser"?"browse":"laser");
+      return;
+    }
+    if(id==="annot"){
+      closeMore();
+      setMode(mode==="annot"?"browse":"annot");
       return;
     }
     if(id==="draw"){
       closeMore();
+      if(mode==="draw"&&drawTool!=="eraser"){
+        setMode("browse");
+        return;
+      }
+      if(mode==="draw"&&drawTool==="eraser"){
+        setDrawTool("pen");
+        return;
+      }
       if(drawTool==="eraser")setDrawTool("pen");
       setMode("draw");
       return;
     }
     if(id==="eraser"){
       closeMore();
+      if(mode==="draw"&&drawTool==="eraser"){
+        setMode("browse");
+        return;
+      }
       setDrawTool("eraser");
       setMode("draw");
       return;
@@ -1034,7 +1090,9 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   function placeComposer(){
     const vv=window.visualViewport;
     const kb=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;
-    composer.style.bottom=Math.max(12,kb+12)+"px";
+    const dock=document.querySelector(".primary");
+    const dockH=dock?Math.ceil(dock.getBoundingClientRect().height):0;
+    composer.style.bottom=Math.max(12,kb+dockH+8)+"px";
   }
   function openComposer(item,pt){
     editingText=item||{id:newId("t"),x:pt?pt.x:0.12,y:pt?pt.y:0.12,text:"",size:textSize,color:textColor,kind:"text",isNew:!item};
@@ -1066,6 +1124,9 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     editingText=null;
   }
 
+  function onDockPointerDown(){
+    releaseStagePointers();
+  }
   stage.addEventListener("pointerdown",ev=>{
     if(ev.target.closest(".reset-zoom"))return;
     navClickLock=false;
@@ -1175,6 +1236,8 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       if(pageSwipe&&pageSwipe.pointerId===ev.pointerId)cancelPageSwipe();
     }else finishPageSwipe(ev);
     pointers.delete(ev.pointerId);
+    releasePointerCaptureSafe(stage,ev.pointerId);
+    stage.querySelectorAll(".nav-hit").forEach(hit=>releasePointerCaptureSafe(hit,ev.pointerId));
     if(pointers.size<2)pinch=null;
     if(panDrag&&ev.pointerId===panDrag.id)panDrag=null;
     if(mode==="laser"){laser.on=false;sendRaw({type:"laser",on:false,viewKey:currentViewKey});redrawInk();return;}
@@ -1224,6 +1287,17 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   $("pagerPrev").addEventListener("click",()=>sendCmd("prev"));
   $("pagerNext").addEventListener("click",()=>sendCmd("next"));
   resetZoomBtn.addEventListener("click",()=>resetZoom(true));
+  $("dockScroll").addEventListener("pointerdown",onDockPointerDown);
+  $("modeMore").addEventListener("pointerdown",onDockPointerDown);
+  document.querySelector(".primary").addEventListener("pointerdown",onDockPointerDown);
+  window.addEventListener("pointerup",ev=>{
+    releasePointerCaptureSafe(stage,ev.pointerId);
+    stage.querySelectorAll(".nav-hit").forEach(hit=>releasePointerCaptureSafe(hit,ev.pointerId));
+  },true);
+  window.addEventListener("pointercancel",ev=>{
+    releasePointerCaptureSafe(stage,ev.pointerId);
+    stage.querySelectorAll(".nav-hit").forEach(hit=>releasePointerCaptureSafe(hit,ev.pointerId));
+  },true);
   $("dockScroll").addEventListener("click",ev=>{
     const btn=ev.target.closest("[data-tool]");
     if(btn)runDockTool(btn.getAttribute("data-tool"));
