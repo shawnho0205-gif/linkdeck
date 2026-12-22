@@ -65,7 +65,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 .lang-switch button.active{color:var(--cobalt);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .lang-sep{color:var(--muted);opacity:.45;font-family:var(--mono);font-size:10px;padding:0 1px}
 
-.stage-wrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 0;position:relative}
+.stage-wrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 0;position:relative}
 .stage{
   flex:1;min-height:0;position:relative;overflow:hidden;
   background:var(--surface);border:1px solid var(--line);border-radius:2px;
@@ -86,8 +86,29 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 }
 .reset-zoom.show{display:inline-flex;align-items:center}
 
+.pager{
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+  height:40px;margin:0 0 6px;
+}
+.pager-btn{
+  appearance:none;flex:1;min-width:0;height:40px;padding:0 10px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--line);border-radius:2px;background:var(--surface);
+  color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+  touch-action:manipulation;
+}
+.pager-btn:hover{border-color:#C9C6BE;background:#FCFBF8}
+.pager-btn:active{transform:scale(.98);background:#F3F1EB;border-color:var(--ink)}
+.pager-chev{font-family:var(--mono);font-size:18px;line-height:1;font-weight:500}
+.pager-pos{
+  flex:0 0 auto;min-width:68px;text-align:center;
+  font-family:var(--mono);font-size:13px;font-weight:500;letter-spacing:.04em;
+  font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap;
+}
+.pager-pos .tot{color:var(--muted);font-weight:400}
+
 .secondary{
-  display:none;flex-shrink:0;margin:0 0 8px;padding:8px;gap:8px;
+  display:none;flex-shrink:0;margin:0 0 6px;padding:8px;gap:6px;
   background:var(--surface);border:1px solid var(--line);border-radius:2px;
   flex-direction:column;
 }
@@ -216,6 +237,8 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   .p-btn{height:44px}
   .primary{padding-bottom:6px}
   .dock-more{margin-left:6px}
+  .pager,.pager-btn{height:36px}
+  .pager{margin-bottom:4px}
 }
 </style>
 </head>
@@ -255,6 +278,18 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
       <button type="button" id="resetZoomBtn" class="reset-zoom" data-i18n="remoteResetZoom">${escapeHtml(t.remoteResetZoom)}</button>
     </div>
   </section>
+
+  <nav class="pager" id="pagerBar" aria-label="${escapeHtml(t.remoteQuick)}">
+    <button type="button" class="pager-btn prev" id="pagerPrev" data-i18n-aria="remotePrev" aria-label="${escapeHtml(t.remotePrev)}">
+      <span class="pager-chev" aria-hidden="true">‹</span>
+      <span data-i18n="remotePrev">${escapeHtml(t.remotePrev)}</span>
+    </button>
+    <div class="pager-pos" aria-live="polite"><span id="pagerCur">--</span><span class="tot"> / <span id="pagerTot">--</span></span></div>
+    <button type="button" class="pager-btn next" id="pagerNext" data-i18n-aria="remoteNext" aria-label="${escapeHtml(t.remoteNext)}">
+      <span data-i18n="remoteNext">${escapeHtml(t.remoteNext)}</span>
+      <span class="pager-chev" aria-hidden="true">›</span>
+    </button>
+  </nav>
 
   <section id="drawStrip" class="secondary draw" data-i18n-aria="remoteDrawTools" aria-label="${escapeHtml(t.remoteDrawTools)}">
     <div class="tool-row">
@@ -360,7 +395,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   const A=window.LinkDeckAnnotate;
   const $=id=>document.getElementById(id);
   const shell=$("shell"),dot=$("dot"),docTitle=$("docTitle"),statusText=$("statusText");
-  const curPage=$("curPage"),totPage=$("totPage");
+  const curPage=$("curPage"),totPage=$("totPage"),pagerCur=$("pagerCur"),pagerTot=$("pagerTot");
   const stage=$("stage"),pageLayer=$("pageLayer"),pageFrame=$("pageFrame");
   const pageCanvas=$("pageCanvas"),inkCanvas=$("inkCanvas");
   const moreSheet=$("moreSheet"),moreBackdrop=$("moreBackdrop"),thumbGrid=$("thumbGrid");
@@ -378,6 +413,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   let penColor="#E03A2B",hiColor="#F5C419",textColor="#E03A2B",textSize="m";
   let drawing=false,pendingPts=[],flushTimer=null,lastFlush=0;
   let zoom=1,panX=0,panY=0,pointers=new Map(),pinch=null,panDrag=null;
+  let pageSwipe=null,navClickLock=false;
   let pdfDoc=null,pdfLoading=null,thumbObserver=null,thumbsBuilt=false,bookmarkOnly=false;
   let textDrag=null,maskDrag=null,laserTimer=null,lastLaser=0,editingText=null;
   let currentDeckIndex=0;
@@ -479,6 +515,33 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   initDock();
 
   function pad(n){const v=Number(n);return Number.isFinite(v)&&v>0?String(v).padStart(2,"0"):"--";}
+  function plainPage(n){const v=Number(n);return Number.isFinite(v)&&v>0?String(v):"--";}
+  function syncPageIndicator(page,tot){
+    const totalPages=Number(tot);
+    curPage.textContent=pad(page);
+    totPage.textContent=totalPages>0?pad(totalPages):"--";
+    if(pagerCur)pagerCur.textContent=plainPage(page);
+    if(pagerTot)pagerTot.textContent=totalPages>0?plainPage(totalPages):"--";
+  }
+  function canPageSwipe(){return mode==="browse"&&zoom<=1.02;}
+  function cancelPageSwipe(){pageSwipe=null;}
+  function beginPageSwipe(ev){
+    if(!canPageSwipe()||pointers.size>=2){pageSwipe=null;return;}
+    pageSwipe={x:ev.clientX,y:ev.clientY,time:Date.now(),pointerId:ev.pointerId,fromNav:Boolean(ev.target.closest(".nav-hit"))};
+  }
+  function finishPageSwipe(ev){
+    if(!pageSwipe||pageSwipe.pointerId!==ev.pointerId)return false;
+    const start=pageSwipe;
+    pageSwipe=null;
+    if(!canPageSwipe())return false;
+    const dx=ev.clientX-start.x,dy=ev.clientY-start.y;
+    if(Math.abs(dx)>=48&&Math.abs(dx)>Math.abs(dy)*1.35){
+      sendCmd(dx<0?"next":"prev");
+      if(start.fromNav)navClickLock=true;
+      return true;
+    }
+    return false;
+  }
   function vib(){try{if(navigator.vibrate)navigator.vibrate(12);}catch{}}
   function setStatus(kind,key){
     lastStatusKey=key;
@@ -875,6 +938,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   function setMode(next){
     if(mode==="laser"&&next!=="laser")sendRaw({type:"laser",on:false,viewKey:currentViewKey});
     mode=next;
+    cancelPageSwipe();
     shell.classList.toggle("mode-browse",mode==="browse");
     shell.classList.toggle("show-draw",mode==="draw");
     shell.classList.toggle("show-annot",mode==="annot");
@@ -1003,19 +1067,31 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   }
 
   stage.addEventListener("pointerdown",ev=>{
-    if(ev.target.closest(".nav-hit")||ev.target.closest(".reset-zoom"))return;
-    try{stage.setPointerCapture(ev.pointerId);}catch{}
+    if(ev.target.closest(".reset-zoom"))return;
+    navClickLock=false;
+    const navHit=ev.target.closest(".nav-hit");
+    const fromNav=Boolean(navHit);
+    try{(fromNav?navHit:stage).setPointerCapture(ev.pointerId);}catch{}
     pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(pointers.size>=2)cancelPageSwipe();
+    else beginPageSwipe(ev);
     if(mode==="browse"){
-      if(pointers.size===2){
+      if(pointers.size>=2){
         const pts=[...pointers.values()];
         pinch={dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),zoom,panX,panY};
         panDrag=null;
-      }else if(zoom>1){
+        cancelPageSwipe();
+        return;
+      }
+      if(fromNav)return;
+      if(zoom>1){
         panDrag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,panX,panY};
+        cancelPageSwipe();
       }
       return;
     }
+    if(fromNav)return;
+    cancelPageSwipe();
     const pt=pagePoint(ev);
     if(!pt.inside)return;
     if(mode==="laser"){sendLaser(pt,true);return;}
@@ -1050,6 +1126,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   });
   stage.addEventListener("pointermove",ev=>{
     if(pointers.has(ev.pointerId))pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(pointers.size>=2)cancelPageSwipe();
     if(mode==="browse"){
       if(pinch&&pointers.size>=2){
         const pts=[...pointers.values()];
@@ -1094,6 +1171,9 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     }
   });
   function endPointer(ev){
+    if(ev.type==="pointercancel"){
+      if(pageSwipe&&pageSwipe.pointerId===ev.pointerId)cancelPageSwipe();
+    }else finishPageSwipe(ev);
     pointers.delete(ev.pointerId);
     if(pointers.size<2)pinch=null;
     if(panDrag&&ev.pointerId===panDrag.id)panDrag=null;
@@ -1135,8 +1215,14 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     if(hit)openComposer(Object.assign({isNew:false},hit));
   });
 
-  $("stagePrev").addEventListener("click",()=>sendCmd("prev"));
-  $("stageNext").addEventListener("click",()=>sendCmd("next"));
+  function onNavHit(action){
+    if(navClickLock){navClickLock=false;return;}
+    sendCmd(action);
+  }
+  $("stagePrev").addEventListener("click",()=>onNavHit("prev"));
+  $("stageNext").addEventListener("click",()=>onNavHit("next"));
+  $("pagerPrev").addEventListener("click",()=>sendCmd("prev"));
+  $("pagerNext").addEventListener("click",()=>sendCmd("next"));
   resetZoomBtn.addEventListener("click",()=>resetZoom(true));
   $("dockScroll").addEventListener("click",ev=>{
     const btn=ev.target.closest("[data-tool]");
@@ -1293,7 +1379,11 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     if(Array.isArray(nextDeck)&&nextDeck.length)deck=nextDeck;
     if(Array.isArray(nextBookmarks))bookmarks=nextBookmarks;
     total=deck.length||total;
-    totPage.textContent=total>0?pad(total):"--";
+    if(pagerCur&&pagerCur.textContent!=="--")syncPageIndicator(currentDeckIndex+1,total);
+    else{
+      totPage.textContent=total>0?pad(total):"--";
+      if(pagerTot)pagerTot.textContent=total>0?plainPage(total):"--";
+    }
     if(thumbsBuilt&&moreSheet.classList.contains("open"))buildThumbs();
     updateBookmarkUi();
     if(gotoPage)sendCmd("goto",{page:gotoPage});
@@ -1393,9 +1483,8 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     boardTheme=d.boardTheme||((currentDeckItem()&&currentDeckItem().t==="b")?currentDeckItem().theme:"");
     if(currentViewKey!==viewKey){rememberNotes();loadNotes(viewKey);renderedKey="";}
     else currentViewKey=viewKey;
-    curPage.textContent=pad(page);
     total=Number(d.total)||deck.length||0;
-    totPage.textContent=total>0?pad(total):"--";
+    syncPageIndicator(page,total);
     const aspect=Number(d.aspect);
     if(!pdfDoc&&Number.isFinite(aspect)&&aspect>0.2&&aspect<5)stageAspect=aspect;
     blackoutOn=Boolean(d.blackout);
