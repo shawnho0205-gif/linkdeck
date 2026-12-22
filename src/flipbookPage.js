@@ -1854,6 +1854,12 @@ function visibleStageRect() {
 }
 
 function visibleStageAspect() {
+  const twoUp = canUseSpread() && spreadMode;
+  const last = Math.max(0, totalPages - 1);
+  const coverAlone = twoUp && currentPage === 0;
+  const backAlone = twoUp && currentPage === last && totalPages % 2 === 0;
+  if ((coverAlone || backAlone) && pageW > 2 && bookH > 2) return pageW / bookH;
+  if (twoUp && bookW > 2 && bookH > 2) return bookW / bookH;
   const r = visibleStageRect();
   return r.height > 0 ? r.width / r.height : (bookH > 0 ? bookW / bookH : 16 / 9);
 }
