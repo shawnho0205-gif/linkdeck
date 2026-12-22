@@ -312,6 +312,8 @@ button { cursor: pointer; }
   place-items: center;
   background: #FFFFFF;
 }
+.slide-page.board-black,
+.slide-page.board-black .slide-page-inner { background: #1A1A18; }
 .slide-canvas {
   width: 100%;
   height: 100%;
@@ -1042,6 +1044,7 @@ html.ambient-dark .loader-card { background: #1C1C1A; color: #F4F3EF; }
 </div>
 
 <script src="/_remote/qr.js"></script>
+<script src="/_remote/annotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
 <script type="module">
 import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
@@ -1249,8 +1252,12 @@ videoCloseBtn.addEventListener("click", closeVideoLightbox);
 videoModal.addEventListener("click", (e) => { if (e.target === videoModal) closeVideoLightbox(); });
 
 let pdfDoc = null;
+let pdfPageCount = 0;
 let totalPages = 0;
-let currentPage = 0; // 0-indexed
+let currentPage = 0; // 0-indexed deck page
+let deckItems = [];
+let bookmarkPages = [];
+const A = window.LinkDeckAnnotate;
 let aspectRatio = 16 / 9;
 let isPortraitDoc = false;
 let spreadMode = false; // true = two-page spread for portrait PDFs on wide screens
@@ -1299,8 +1306,35 @@ function showUi(keepVisible = false) {
   }
 }
 
+function defaultDeck(count) {
+  const n = Math.max(0, Number(count) || 0);
+  const deck = [];
+  for (let i = 0; i < n; i++) deck.push({ t: "p", i });
+  return deck;
+}
+function deckItem(index = currentPage) {
+  return deckItems[index] || null;
+}
+function pdfIndexForDeck(index) {
+  const item = deckItem(index);
+  return item && item.t === "p" ? item.i : -1;
+}
+function deckIndexForPdf(pdfIndex) {
+  return deckItems.findIndex((item) => item.t === "p" && item.i === pdfIndex);
+}
+function viewingBoard(index = currentPage) {
+  const item = deckItem(index);
+  return Boolean(item && item.t === "b");
+}
+function currentBoardTheme() {
+  const item = deckItem();
+  return item && item.t === "b" ? item.theme : "";
+}
+
 function canUseSpread() {
-  return isPortraitDoc && totalPages >= 2 && window.innerWidth >= 820;
+  if (!(isPortraitDoc && pdfPageCount >= 2 && window.innerWidth >= 820)) return false;
+  if (viewingBoard() || viewingBoard(currentPage + 1) || viewingBoard(currentPage - 1)) return false;
+  return true;
 }
 
 function updateSpreadBtn() {
@@ -1338,7 +1372,7 @@ function computeBookSize() {
 }
 
 function applyZoom() {
-  zoom = Math.max(1, Math.min(3, Math.round(zoom * 100) / 100));
+  zoom = Math.max(1, Math.min(4, Math.round(zoom * 100) / 100));
   if (zoom <= 1.001) {
     zoom = 1;
     panX = 0;
@@ -1352,7 +1386,7 @@ function applyZoom() {
   zoomLayer.style.transform = \`translate3d(\${panX}px, \${panY}px, 0) scale(\${zoom})\`;
   zoomResetBtn.textContent = Math.round(zoom * 100) + "%";
   zoomOutBtn.disabled = zoom <= 1;
-  zoomInBtn.disabled = zoom >= 3;
+  zoomInBtn.disabled = zoom >= 4;
   panOverlay.classList.toggle("active", zoom > 1);
   if (typeof layoutDrawOverlay === "function") layoutDrawOverlay();
 }
@@ -1401,15 +1435,33 @@ function updateNavUi() {
 }
 
 async function renderPageCanvas(index) {
-  if (!pdfDoc || index < 0 || index >= totalPages) return;
+  if (index < 0 || index >= totalPages) return;
   const pageEl = pageElements[index];
   if (!pageEl) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   const targetPixelW = Math.round(pageW * dpr);
   if (renderedAtWidth.get(index) === targetPixelW || renderingSet.has(index)) return;
+  const item = deckItem(index);
+  if (item && item.t === "b") {
+    const canvas = pageEl.querySelector("canvas");
+    const ph = pageEl.querySelector(".slide-placeholder");
+    const h = Math.max(1, Math.round(targetPixelW / Math.max(0.2, aspectRatio)));
+    canvas.width = targetPixelW;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.fillStyle = item.theme === "black" ? "#1A1A18" : "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    renderedAtWidth.set(index, targetPixelW);
+    if (ph) ph.classList.add("ready");
+    pageEl.classList.toggle("board-black", item.theme === "black");
+    return;
+  }
+  if (!pdfDoc) return;
   renderingSet.add(index);
   try {
-    const page = await pdfDoc.getPage(index + 1);
+    const pdfIndex = pdfIndexForDeck(index);
+    if (pdfIndex < 0) return;
+    const page = await pdfDoc.getPage(pdfIndex + 1);
     const baseVp = page.getViewport({ scale: 1 });
     const scale = targetPixelW / baseVp.width;
     const vp = page.getViewport({ scale });
@@ -1517,7 +1569,10 @@ async function renderPageLinks(page, pageEl, baseVp) {
           const dest = typeof a.dest === "string" ? await pdfDoc.getDestination(a.dest) : a.dest;
           if (Array.isArray(dest) && dest[0]) {
             const pageIdx = await pdfDoc.getPageIndex(dest[0]);
-            if (Number.isInteger(pageIdx)) goToPage(pageIdx);
+            if (Number.isInteger(pageIdx)) {
+              const deckIdx = deckIndexForPdf(pageIdx);
+              goToPage(deckIdx >= 0 ? deckIdx : pageIdx);
+            }
           }
         } catch {}
       }
@@ -1533,14 +1588,17 @@ function buildPageNodes() {
   renderedAtWidth.clear();
   for (let i = 0; i < totalPages; i++) {
     const page = document.createElement("div");
-    page.className = "slide-page";
-    page.innerHTML = '<div class="slide-page-inner"><canvas class="slide-canvas"></canvas><div class="slide-links"></div><div class="slide-placeholder">' + t("fbPageLabel", { n: i + 1 }) + '</div></div>';
+    const item = deckItem(i);
+    page.className = "slide-page" + (item && item.t === "b" && item.theme === "black" ? " board-black" : "");
+    const label = item && item.t === "b" ? t(item.theme === "black" ? "fbBoardBlack" : "fbBoardWhite") : t("fbPageLabel", { n: i + 1 });
+    page.innerHTML = '<div class="slide-page-inner"><canvas class="slide-canvas"></canvas><div class="slide-links"></div><div class="slide-placeholder">' + label + '</div></div>';
     bookHost.appendChild(page);
     pageElements.push(page);
   }
 }
 
 function mountFlipbook(startPage = 0, force = false) {
+  currentPage = Math.max(0, Math.min(Math.max(0, totalPages - 1), startPage));
   updateSpreadBtn();
   const size = computeBookSize();
   if (!force && pageFlip && Math.abs(size.frameWidth - bookW) < 4 && Math.abs(size.frameHeight - bookH) < 4) {
@@ -1599,6 +1657,10 @@ function mountFlipbook(startPage = 0, force = false) {
     pageFlip.loadFromHTML(pageElements);
     pageFlip.on("flip", (e) => {
       currentPage = Number(e.data) || 0;
+      if (isPortraitDoc && spreadMode && (viewingBoard() || viewingBoard(currentPage + 1) || viewingBoard(currentPage - 1))) {
+        mountFlipbook(currentPage, true);
+        return;
+      }
       updateNavUi();
       ensureWindowRendered(currentPage);
       updateBookPresentation();
@@ -1646,8 +1708,12 @@ function goToPage(targetIdx) {
     return;
   }
   if (pageFlip) {
-    pageFlip.turnToPage(idx);
     currentPage = idx;
+    if (isPortraitDoc && spreadMode && (viewingBoard() || viewingBoard(currentPage + 1) || viewingBoard(currentPage - 1) || !canUseSpread())) {
+      mountFlipbook(idx, true);
+      return;
+    }
+    pageFlip.turnToPage(idx);
     updateNavUi();
     ensureWindowRendered(currentPage);
   } else {
@@ -1660,10 +1726,21 @@ function goToPage(targetIdx) {
 }
 
 async function renderThumb(index, canvas) {
-  if (!pdfDoc || thumbRendered.has(index)) return;
+  if (thumbRendered.has(index)) return;
   thumbRendered.add(index);
+  const item = deckItem(index);
+  if (item && item.t === "b") {
+    canvas.width = 280;
+    canvas.height = Math.max(1, Math.round(280 / Math.max(0.2, aspectRatio)));
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.fillStyle = item.theme === "black" ? "#1A1A18" : "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
+  if (!pdfDoc) { thumbRendered.delete(index); return; }
   try {
-    const page = await pdfDoc.getPage(index + 1);
+    const pdfIndex = pdfIndexForDeck(index);
+    const page = await pdfDoc.getPage(pdfIndex + 1);
     const baseVp = page.getViewport({ scale: 1 });
     const scale = 280 / baseVp.width;
     const vp = page.getViewport({ scale });
@@ -1785,16 +1862,22 @@ function visiblePageIndices() {
   const twoUp = canUseSpread() && spreadMode;
   const last = Math.max(0, totalPages - 1);
   if (!twoUp) return [currentPage];
+  if (viewingBoard(currentPage) || viewingBoard(currentPage + 1)) return [currentPage];
   if (currentPage === 0) return [0];
   if (currentPage === last && totalPages % 2 === 0) return [last];
   const left = currentPage;
   const right = Math.min(last, currentPage + 1);
+  if (pdfIndexForDeck(left) < 0 || pdfIndexForDeck(right) < 0) return [currentPage];
   return left === right ? [left] : [left, right];
 }
 
 function currentViewKey() {
   const spread = canUseSpread() && spreadMode && visiblePageIndices().length > 1;
-  return (spread ? "spread:" : "single:") + currentPage;
+  if (A && A.viewKeyForDeck) return A.viewKeyForDeck(deckItems, currentPage, spread);
+  const item = deckItem();
+  if (item && item.t === "b") return "board:" + item.id;
+  const pdfIndex = pdfIndexForDeck();
+  return (spread ? "spread:" : "single:") + Math.max(0, pdfIndex);
 }
 
 function sendRemoteState() {
@@ -1804,12 +1887,18 @@ function sendRemoteState() {
       type: "state",
       page: currentPage + 1,
       total: totalPages,
+      pdfCount: pdfPageCount,
       title: CFG.title,
       blackout: blackoutOn,
       aspect: visibleStageAspect(),
       viewKey: currentViewKey(),
       spread: visiblePageIndices().length > 1,
-      pages: visiblePageIndices()
+      pages: visiblePageIndices().map((idx) => pdfIndexForDeck(idx)).filter((n) => n >= 0),
+      pdfUrl: CFG.pdfUrl,
+      deck: deckItems,
+      bookmarks: bookmarkPages,
+      boardTheme: currentBoardTheme(),
+      zoom: { scale: zoom, cx: 0.5, cy: 0.5 }
     }));
   } catch {}
 }
@@ -1820,108 +1909,52 @@ function sendDrawSync() {
     remoteWs.send(JSON.stringify({
       type: "draw_sync",
       viewKey: currentViewKey(),
-      strokes: drawStrokes
+      items: drawItems,
+      strokes: drawItems.filter((it) => it.kind !== "text" && it.kind !== "mask")
+    }));
+    remoteWs.send(JSON.stringify({
+      type: "deck_sync",
+      deck: deckItems,
+      bookmarks: bookmarkPages,
+      pdfCount: pdfPageCount
     }));
   } catch {}
 }
 
-let drawStrokes = [];
+let drawItems = [];
 let liveDrawStroke = null;
+let liveMask = null;
+let laserState = { on: false, x: 0.5, y: 0.5 };
 let pageNotes = {};
 const drawOffscreen = document.createElement("canvas");
 
-function cloneStrokes(list) {
-  return (list || []).map((stroke) => ({
-    id: stroke.id,
-    tool: stroke.tool,
-    color: stroke.color,
-    width: stroke.width,
-    alpha: stroke.alpha,
-    viewKey: stroke.viewKey,
-    points: (stroke.points || []).map((pt) => ({ x: pt.x, y: pt.y }))
-  }));
+function cloneItems(list) {
+  return A && A.cloneItems ? A.cloneItems(list) : (list || []).slice();
 }
 function rememberCurrentNotes() {
-  pageNotes[currentViewKey()] = cloneStrokes(drawStrokes);
+  pageNotes[currentViewKey()] = cloneItems(drawItems);
 }
 function syncNotesForCurrentView() {
   const key = currentViewKey();
   if (lastViewKey && lastViewKey !== key) {
-    pageNotes[lastViewKey] = cloneStrokes(drawStrokes);
+    pageNotes[lastViewKey] = cloneItems(drawItems);
     liveDrawStroke = null;
+    liveMask = null;
+    laserState = { on: false, x: 0.5, y: 0.5 };
   }
   if (lastViewKey !== key) {
     lastViewKey = key;
-    drawStrokes = cloneStrokes(pageNotes[key] || []);
+    drawItems = cloneItems(pageNotes[key] || []);
     liveDrawStroke = null;
     redrawDrawOverlay();
   }
 }
 
-function toolWidth(tool) {
-  return tool === "highlighter" ? 0.022 : tool === "eraser" ? 0.034 : 0.0045;
-}
-function strokeWidthPx(stroke, cssW) {
-  return Math.max(1.25, (Number(stroke.width) || toolWidth(stroke.tool)) * cssW);
-}
-function traceStroke(ctx, pts, cssW, cssH) {
-  if (!pts.length) return;
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x * cssW, pts[0].y * cssH);
-  if (pts.length === 1) {
-    ctx.lineTo(pts[0].x * cssW + 0.01, pts[0].y * cssH);
-  } else {
-    for (let i = 1; i < pts.length - 1; i++) {
-      const mx = ((pts[i].x + pts[i + 1].x) / 2) * cssW;
-      const my = ((pts[i].y + pts[i + 1].y) / 2) * cssH;
-      ctx.quadraticCurveTo(pts[i].x * cssW, pts[i].y * cssH, mx, my);
-    }
-    const last = pts[pts.length - 1];
-    ctx.lineTo(last.x * cssW, last.y * cssH);
-  }
-  ctx.stroke();
-}
 function paintStroke(targetCtx, stroke, cssW, cssH, dpr) {
-  const tool = stroke.tool === "highlighter" ? "highlighter" : stroke.tool === "eraser" ? "eraser" : "pen";
-  if (tool === "highlighter") {
-    drawOffscreen.width = targetCtx.canvas.width;
-    drawOffscreen.height = targetCtx.canvas.height;
-    const octx = drawOffscreen.getContext("2d");
-    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    octx.clearRect(0, 0, cssW, cssH);
-    octx.lineCap = "round";
-    octx.lineJoin = "round";
-    octx.strokeStyle = stroke.color;
-    octx.globalAlpha = 1;
-    octx.lineWidth = strokeWidthPx(stroke, cssW);
-    traceStroke(octx, stroke.points, cssW, cssH);
-    targetCtx.save();
-    targetCtx.setTransform(1, 0, 0, 1, 0, 0);
-    targetCtx.globalCompositeOperation = "source-over";
-    targetCtx.globalAlpha = 0.35;
-    targetCtx.drawImage(drawOffscreen, 0, 0);
-    targetCtx.restore();
-    targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return;
-  }
-  targetCtx.save();
-  targetCtx.lineCap = "round";
-  targetCtx.lineJoin = "round";
-  targetCtx.lineWidth = strokeWidthPx(stroke, cssW);
-  if (tool === "eraser") {
-    targetCtx.globalCompositeOperation = "destination-out";
-    targetCtx.strokeStyle = "rgba(17,17,17,1)";
-    targetCtx.globalAlpha = 1;
-  } else {
-    targetCtx.globalCompositeOperation = "source-over";
-    targetCtx.strokeStyle = stroke.color;
-    targetCtx.globalAlpha = 1;
-  }
-  traceStroke(targetCtx, stroke.points, cssW, cssH);
-  targetCtx.restore();
+  if (A && A.paintStroke) A.paintStroke(targetCtx, stroke, cssW, cssH, dpr, drawOffscreen, currentBoardTheme() === "black");
 }
 function updateClearDrawBtn() {
-  const hasInk = drawStrokes.length > 0 || Boolean(liveDrawStroke);
+  const hasInk = drawItems.length > 0 || Boolean(liveDrawStroke);
   if (clearDrawBtn) clearDrawBtn.classList.toggle("show", hasInk);
 }
 function redrawDrawOverlay() {
@@ -1933,8 +1966,14 @@ function redrawDrawOverlay() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, drawOverlay.width, drawOverlay.height);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const stroke of drawStrokes) paintStroke(ctx, stroke, cssW, cssH, dpr);
-  if (liveDrawStroke) paintStroke(ctx, liveDrawStroke, cssW, cssH, dpr);
+  if (A && A.paintItems) {
+    A.paintItems(ctx, drawItems, cssW, cssH, dpr, drawOffscreen, {
+      darkBoard: currentBoardTheme() === "black",
+      liveStroke: liveDrawStroke,
+      liveMask,
+      laser: laserState
+    });
+  }
   updateClearDrawBtn();
 }
 function layoutDrawOverlay() {
@@ -1954,28 +1993,94 @@ function layoutDrawOverlay() {
   redrawDrawOverlay();
 }
 function clearLiveDrawings(broadcast) {
-  drawStrokes = [];
+  drawItems = [];
   liveDrawStroke = null;
+  liveMask = null;
   pageNotes[currentViewKey()] = [];
   redrawDrawOverlay();
   if (broadcast && remoteWs && remoteWs.readyState === 1) {
     try { remoteWs.send(JSON.stringify({ type: "draw_clear", viewKey: currentViewKey() })); } catch {}
   }
 }
+function applyRemoteZoom(d) {
+  const scale = Math.max(1, Math.min(4, Number(d.scale) || 1));
+  const cx = Number.isFinite(Number(d.cx)) ? Number(d.cx) : 0.5;
+  const cy = Number.isFinite(Number(d.cy)) ? Number(d.cy) : 0.5;
+  zoom = scale;
+  if (zoom <= 1.001) {
+    resetZoom();
+    return;
+  }
+  panX = (0.5 - cx) * bookW * zoom;
+  panY = (0.5 - cy) * bookH * zoom;
+  applyZoom();
+}
+function applyDeckSync(d) {
+  if (Array.isArray(d.deck) && d.deck.length) deckItems = d.deck;
+  if (Array.isArray(d.bookmarks)) bookmarkPages = d.bookmarks;
+  if (Number(d.pdfCount) > 0) pdfPageCount = Number(d.pdfCount);
+  totalPages = deckItems.length || pdfPageCount;
+  const start = Number.isFinite(Number(d.goto)) ? Math.max(0, Number(d.goto) - 1) : Math.min(currentPage, Math.max(0, totalPages - 1));
+  currentPage = start;
+  mountFlipbook(start, true);
+  buildThumbnails();
+  sendRemoteState();
+}
 function applyRemoteDraw(d) {
   if (!d || typeof d !== "object") return;
   const viewKey = typeof d.viewKey === "string" ? d.viewKey : currentViewKey();
   if (d.type === "draw_sync") {
-    pageNotes[viewKey] = cloneStrokes(d.strokes || []);
+    pageNotes[viewKey] = A && A.normalizeItems ? A.normalizeItems(d) : cloneItems(d.items || d.strokes || []);
     if (viewKey === currentViewKey()) {
-      drawStrokes = cloneStrokes(pageNotes[viewKey]);
+      drawItems = cloneItems(pageNotes[viewKey]);
       liveDrawStroke = null;
       redrawDrawOverlay();
     }
     return;
   }
+  if (d.type === "laser") {
+    laserState = { on: Boolean(d.on), x: Number(d.x) || 0, y: Number(d.y) || 0 };
+    layoutDrawOverlay();
+    return;
+  }
+  if (d.type === "zoom") {
+    applyRemoteZoom(d);
+    return;
+  }
+  const bucket = pageNotes[viewKey] || [];
+  if (d.type === "text_add" || d.type === "text_update") {
+    const idx = bucket.findIndex((it) => it.id === d.item.id);
+    if (idx >= 0) bucket[idx] = d.item; else bucket.push(d.item);
+    pageNotes[viewKey] = bucket;
+    if (viewKey === currentViewKey()) { drawItems = cloneItems(bucket); redrawDrawOverlay(); }
+    return;
+  }
+  if (d.type === "text_move") {
+    const item = bucket.find((it) => it.id === d.id);
+    if (item) { item.x = d.x; item.y = d.y; }
+    pageNotes[viewKey] = bucket;
+    if (viewKey === currentViewKey()) { drawItems = cloneItems(bucket); redrawDrawOverlay(); }
+    return;
+  }
+  if (d.type === "text_delete" || d.type === "mask_delete") {
+    pageNotes[viewKey] = bucket.filter((it) => it.id !== d.id);
+    if (viewKey === currentViewKey()) { drawItems = cloneItems(pageNotes[viewKey]); redrawDrawOverlay(); }
+    return;
+  }
+  if (d.type === "mask_add") {
+    bucket.push(d.item);
+    pageNotes[viewKey] = bucket;
+    if (viewKey === currentViewKey()) { drawItems = cloneItems(bucket); redrawDrawOverlay(); }
+    return;
+  }
+  if (d.type === "mask_toggle") {
+    const item = bucket.find((it) => it.id === d.id);
+    if (item) item.revealed = typeof d.revealed === "boolean" ? d.revealed : !item.revealed;
+    pageNotes[viewKey] = bucket;
+    if (viewKey === currentViewKey()) { drawItems = cloneItems(bucket); redrawDrawOverlay(); }
+    return;
+  }
   if (viewKey !== currentViewKey() && d.type !== "draw_clear" && d.type !== "draw_undo") {
-    const bucket = pageNotes[viewKey] || [];
     if (d.type === "draw_end" && liveDrawStroke && liveDrawStroke.id === d.id) {
       bucket.push(liveDrawStroke);
       pageNotes[viewKey] = bucket;
@@ -1990,7 +2095,7 @@ function applyRemoteDraw(d) {
   }
   if (d.type === "draw_undo") {
     if (!d.viewKey || d.viewKey === currentViewKey()) {
-      drawStrokes.pop();
+      drawItems.pop();
       liveDrawStroke = null;
       rememberCurrentNotes();
       redrawDrawOverlay();
@@ -2001,8 +2106,9 @@ function applyRemoteDraw(d) {
   }
   if (d.type === "draw_start") {
     liveDrawStroke = {
+      kind: "stroke",
       id: d.id,
-      tool: d.tool === "highlighter" || d.tool === "eraser" ? d.tool : "pen",
+      tool: d.tool || "pen",
       color: d.color || "#E03A2B",
       width: d.width,
       alpha: d.alpha,
@@ -2013,15 +2119,24 @@ function applyRemoteDraw(d) {
     return;
   }
   if (d.type === "draw_move" && liveDrawStroke && liveDrawStroke.id === d.id && Array.isArray(d.pts)) {
-    for (const pt of d.pts) liveDrawStroke.points.push({ x: Number(pt[0]) || 0, y: Number(pt[1]) || 0 });
+    if (A && A.SHAPE_TOOLS && A.SHAPE_TOOLS[liveDrawStroke.tool]) {
+      const last = d.pts[d.pts.length - 1];
+      liveDrawStroke.points = [liveDrawStroke.points[0], { x: Number(last[0]) || 0, y: Number(last[1]) || 0 }];
+    } else {
+      for (const pt of d.pts) liveDrawStroke.points.push({ x: Number(pt[0]) || 0, y: Number(pt[1]) || 0 });
+    }
     redrawDrawOverlay();
     return;
   }
   if (d.type === "draw_end" && liveDrawStroke && liveDrawStroke.id === d.id) {
     if (Number.isFinite(Number(d.x)) && Number.isFinite(Number(d.y))) {
-      liveDrawStroke.points.push({ x: Number(d.x), y: Number(d.y) });
+      if (A && A.SHAPE_TOOLS && A.SHAPE_TOOLS[liveDrawStroke.tool]) {
+        liveDrawStroke.points = [liveDrawStroke.points[0], { x: Number(d.x), y: Number(d.y) }];
+      } else {
+        liveDrawStroke.points.push({ x: Number(d.x), y: Number(d.y) });
+      }
     }
-    drawStrokes.push(liveDrawStroke);
+    drawItems.push(liveDrawStroke);
     liveDrawStroke = null;
     rememberCurrentNotes();
     redrawDrawOverlay();
@@ -2091,10 +2206,18 @@ function connectRemoteHost() {
         goToPage(Number(d.page) - 1);
       } else if (d.action === "blackout") {
         setBlackout(!blackoutOn);
-      } else if (d.action === "fullscreen") {
+      }       else if (d.action === "fullscreen") {
         toggleFullscreen();
+      } else if (d.action === "download_notes") {
+        downloadAnnotatedPdf();
+      } else if (d.action === "clear_page") {
+        clearLiveDrawings(false);
       }
-    } else if (String(d.type || "").indexOf("draw_") === 0) {
+    } else if (d.type === "deck_sync") {
+      applyDeckSync(d);
+    } else if (d.type === "bookmark_sync") {
+      bookmarkPages = Array.isArray(d.bookmarks) ? d.bookmarks : [];
+    } else if (d.type === "laser" || d.type === "zoom" || String(d.type || "").indexOf("draw_") === 0 || String(d.type || "").indexOf("text_") === 0 || String(d.type || "").indexOf("mask_") === 0) {
       applyRemoteDraw(d);
     }
   });
@@ -2131,7 +2254,9 @@ clearDrawBtn.addEventListener("click", () => { clearLiveDrawings(true); showUi()
 
 function notesHaveInk() {
   rememberCurrentNotes();
-  return Object.values(pageNotes).some((strokes) => Array.isArray(strokes) && strokes.length);
+  const hasNotes = Object.values(pageNotes).some((items) => Array.isArray(items) && items.some((it) => it && it.kind !== "mask"));
+  const hasBoards = deckItems.some((item) => item && item.t === "b");
+  return hasNotes || hasBoards;
 }
 
 function downloadBlob(blob, filename) {
@@ -2158,7 +2283,7 @@ async function loadPdfLib() {
   return window.PDFLib;
 }
 
-function renderNotesCanvas(strokes, aspect) {
+function renderNotesCanvas(items, aspect, darkBoard) {
   const cssW = 1800;
   const cssH = Math.max(1, Math.round(cssW / Math.max(0.2, aspect || 1)));
   const dpr = 2;
@@ -2167,7 +2292,9 @@ function renderNotesCanvas(strokes, aspect) {
   canvas.height = Math.round(cssH * dpr);
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const stroke of strokes || []) paintStroke(ctx, stroke, cssW, cssH, dpr);
+  if (A && A.paintItems) {
+    A.paintItems(ctx, items || [], cssW, cssH, dpr, drawOffscreen, { darkBoard: Boolean(darkBoard), skipMasks: true });
+  }
   return canvas;
 }
 
@@ -2189,15 +2316,28 @@ function cropCanvas(src, sx, sy, sw, sh) {
   return canvas;
 }
 
+function exportIndexForPdf(pdfIndex) {
+  return deckItems.findIndex((item) => item.t === "p" && item.i === pdfIndex);
+}
 function noteRecordPages(viewKey) {
   const [mode, raw] = String(viewKey || "").split(":");
+  if (mode === "board") {
+    const idx = deckItems.findIndex((item) => item.t === "b" && item.id === raw);
+    return idx >= 0 ? [idx] : [];
+  }
   const page = Math.max(0, Number(raw) || 0);
-  const last = Math.max(0, totalPages - 1);
-  if (mode !== "spread") return [Math.min(last, page)];
-  if (page === 0) return [0];
-  if (page === last && totalPages % 2 === 0) return [last];
-  const right = Math.min(last, page + 1);
-  return page === right ? [page] : [page, right];
+  const lastPdf = Math.max(0, pdfPageCount - 1);
+  if (mode !== "spread") {
+    const idx = exportIndexForPdf(Math.min(lastPdf, page));
+    return idx >= 0 ? [idx] : [];
+  }
+  const left = exportIndexForPdf(page);
+  let rightPdf = page;
+  if (!(page === 0) && !(page === lastPdf && pdfPageCount % 2 === 0)) rightPdf = Math.min(lastPdf, page + 1);
+  const right = exportIndexForPdf(rightPdf);
+  if (left < 0) return [];
+  if (right < 0 || right === left) return [left];
+  return [left, right];
 }
 
 async function stampCanvasOnPage(pdfDoc, PDFLib, pageIndex, canvas) {
@@ -2225,23 +2365,38 @@ async function downloadAnnotatedPdf() {
     const PDFLib = await loadPdfLib();
     const src = await fetch(CFG.pdfUrl);
     if (!src.ok) throw new Error("pdf");
-    const pdfDoc = await PDFLib.PDFDocument.load(await src.arrayBuffer());
+    const srcDoc = await PDFLib.PDFDocument.load(await src.arrayBuffer());
+    const pdfDocOut = await PDFLib.PDFDocument.create();
+    const srcPages = srcDoc.getPages();
     const pageAspect = aspectRatio > 0 ? aspectRatio : 16 / 9;
-    for (const [viewKey, strokes] of Object.entries(pageNotes)) {
-      if (!Array.isArray(strokes) || !strokes.length) continue;
-      const pages = noteRecordPages(viewKey).filter((idx) => idx >= 0 && idx < pdfDoc.getPageCount());
-      if (!pages.length) continue;
-      const spread = viewKey.startsWith("spread:") && pages.length > 1;
-      const canvas = renderNotesCanvas(strokes, spread ? pageAspect * 2 : pageAspect);
-      if (!spread) {
-        await stampCanvasOnPage(pdfDoc, PDFLib, pages[0], canvas);
+    const sample = srcPages[0] ? srcPages[0].getSize() : { width: 960, height: 540 };
+    for (const item of deckItems) {
+      if (item.t === "b") {
+        const page = pdfDocOut.addPage([sample.width, sample.height]);
+        if (item.theme === "black") page.drawRectangle({ x: 0, y: 0, width: sample.width, height: sample.height, color: PDFLib.rgb(0.102, 0.102, 0.094) });
+        else page.drawRectangle({ x: 0, y: 0, width: sample.width, height: sample.height, color: PDFLib.rgb(1, 1, 1) });
       } else {
-        const half = canvas.width / 2;
-        await stampCanvasOnPage(pdfDoc, PDFLib, pages[0], cropCanvas(canvas, 0, 0, half, canvas.height));
-        await stampCanvasOnPage(pdfDoc, PDFLib, pages[1], cropCanvas(canvas, half, 0, canvas.width - half, canvas.height));
+        const [copied] = await pdfDocOut.copyPages(srcDoc, [item.i]);
+        pdfDocOut.addPage(copied);
       }
     }
-    const bytes = await pdfDoc.save();
+    for (const [viewKey, items] of Object.entries(pageNotes)) {
+      const exportable = (items || []).filter((it) => it && it.kind !== "mask");
+      if (!exportable.length) continue;
+      const pages = noteRecordPages(viewKey).filter((idx) => idx >= 0 && idx < pdfDocOut.getPageCount());
+      if (!pages.length) continue;
+      const spread = viewKey.startsWith("spread:") && pages.length > 1;
+      const darkBoard = viewKey.startsWith("board:") && deckItems[pages[0]] && deckItems[pages[0]].theme === "black";
+      const canvas = renderNotesCanvas(exportable, spread ? pageAspect * 2 : pageAspect, darkBoard);
+      if (!spread) {
+        await stampCanvasOnPage(pdfDocOut, PDFLib, pages[0], canvas);
+      } else {
+        const half = canvas.width / 2;
+        await stampCanvasOnPage(pdfDocOut, PDFLib, pages[0], cropCanvas(canvas, 0, 0, half, canvas.height));
+        await stampCanvasOnPage(pdfDocOut, PDFLib, pages[1], cropCanvas(canvas, half, 0, canvas.width - half, canvas.height));
+      }
+    }
+    const bytes = await pdfDocOut.save();
     downloadBlob(new Blob([bytes], { type: "application/pdf" }), filenameBase + "-notes.pdf");
   } catch (err) {
     console.error("annotated pdf export failed", err);
@@ -2277,7 +2432,7 @@ prevBtn.addEventListener("click", () => { goPrev(); showUi(); });
 nextBtn.addEventListener("click", () => { goNext(); showUi(); });
 sidePrevBtn.addEventListener("click", () => { goPrev(); showUi(); });
 sideNextBtn.addEventListener("click", () => { goNext(); showUi(); });
-zoomInBtn.addEventListener("click", () => { zoom = Math.min(3, zoom + 0.25); applyZoom(); showUi(); });
+zoomInBtn.addEventListener("click", () => { zoom = Math.min(4, zoom + 0.25); applyZoom(); showUi(); });
 zoomOutBtn.addEventListener("click", () => { zoom = Math.max(1, zoom - 0.25); applyZoom(); showUi(); });
 zoomResetBtn.addEventListener("click", () => { resetZoom(); showUi(); });
 spreadBtn.addEventListener("click", () => {
@@ -2380,7 +2535,7 @@ document.addEventListener("keydown", (e) => {
     setBlackout(!blackoutOn);
   } else if (e.key === "+" || e.key === "=") {
     e.preventDefault();
-    zoom = Math.min(3, zoom + 0.25);
+    zoom = Math.min(4, zoom + 0.25);
     applyZoom();
     showUi();
   } else if (e.key === "-" || e.key === "_") {
@@ -2398,7 +2553,7 @@ document.addEventListener("keydown", (e) => {
     else if (videoModal.classList.contains("open")) closeVideoLightbox();
     else if (thumbDrawer.classList.contains("open")) closeDrawer();
     else if (zoom > 1) resetZoom();
-    else if (drawStrokes.length || liveDrawStroke) clearLiveDrawings(true);
+    else if (drawItems.length || liveDrawStroke) clearLiveDrawings(true);
   }
 });
 
@@ -2459,7 +2614,9 @@ async function init() {
       }
     };
     pdfDoc = await loadingTask.promise;
-    totalPages = pdfDoc.numPages;
+    pdfPageCount = pdfDoc.numPages;
+    deckItems = defaultDeck(pdfPageCount);
+    totalPages = deckItems.length;
     const firstPage = await pdfDoc.getPage(1);
     const vp = firstPage.getViewport({ scale: 1 });
     aspectRatio = vp.width / vp.height;

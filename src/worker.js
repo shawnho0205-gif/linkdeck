@@ -7,6 +7,7 @@ import { QR_CLIENT_SCRIPT } from "./qr.js";
 import { renderRemotePage } from "./remotePage.js";
 import { RemoteRoom, isValidRemoteRoomId } from "./remoteRoom.js";
 import { getLogoPngBytes } from "./logoAsset.js";
+import { ANNOTATE_CLIENT_SCRIPT } from "./annotateShared.js";
 
 export { RemoteRoom };
 
@@ -595,6 +596,10 @@ export default {
       if (pathname === "/_remote/qr.js") {
         if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
         return new Response(request.method === "HEAD" ? null : QR_CLIENT_SCRIPT, { status: 200, headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=604800", "X-Robots-Tag": "noindex, nofollow" } });
+      }
+      if (pathname === "/_remote/annotate.js") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
+        return new Response(request.method === "HEAD" ? null : ANNOTATE_CLIENT_SCRIPT, { status: 200, headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow" } });
       }
       if (pathname === "/_remote/ws") {
         const room = url.searchParams.get("room") || "";
