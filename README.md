@@ -14,7 +14,8 @@
   - Supports **both landscape slides & portrait books/theses** (auto two-page spread on wide screens with single/double toggle, memory-safe lazy rendering for 100+ page PDFs).
   - Fullscreen presentation mode, presenter remote / keyboard shortcuts (`←` `→` `Space` `PageUp/Down` `F` `G`), page jump, thumbnail drawer, zoom & pan, and original PDF download.
   - Viewer and phone remote UI in **繁體中文 / English / 한국어**, with `?lang=zh|en|ko`, saved preference, browser language detection, and a compact `繁 · EN · 한` switcher.
-  - **Phone-to-desktop live drawing**: Pen, Highlighter, and Eraser on the phone remote stream normalized strokes over the existing `RemoteRoom` WebSocket onto a Retina-sharp overlay on the e-book viewer. Notes stay with each page/spread, and the viewer can download a PDF with those annotations baked in.
+  - **Phone-to-desktop live drawing**: Pen, Highlighter, Eraser, Line, Arrow, and Rectangle on the phone remote stream normalized strokes over the existing `RemoteRoom` WebSocket onto a Retina-sharp overlay on the e-book viewer. Notes stay with each page/spread, and the viewer can download a PDF with those annotations baked in.
+  - **Teaching annotation suite**: text notes (S/M/L/XL, CJK-safe), laser pointer, synced pinch-zoom, reveal masks, thumbnail jump with bookmarks, and insertable whiteboard/blackboard pages. The phone remote uses a two-tier toolbar; the desktop viewer stays minimal.
   - **Interactive PDF Hyperlinks & Video Lightbox**: clickable links inside PDFs; YouTube & MP4 links open directly in an in-page theater popup without leaving fullscreen.
 - **☁️ Google Drive / Slides / Docs Integration（Google 雲端整合）**
   - Paste a public Google Drive PDF, Google Slides, or Google Docs link → turn it into a 3D flipbook (bypasses the 24 MB upload limit and auto-syncs cloud edits).
@@ -98,6 +99,9 @@ linkdeck/
 │   ├── worker.js              # Cloudflare Worker entrypoint (fetch & scheduled)
 │   ├── adminPage.js           # Zero-framework responsive Admin UI
 │   ├── flipbookPage.js        # 3D PDF Flipbook + hyperlink & video lightbox viewer
+│   ├── remotePage.js          # Phone presenter remote with teaching annotation tools
+│   ├── remoteRoom.js          # Durable Object WebSocket relay for remote sync
+│   ├── annotateShared.js      # Shared canvas paint helpers for notes, shapes, masks, laser
 │   ├── i18n.js                # Lightweight zh-TW / en / ko dictionary
 │   ├── qr.js                  # Self-contained offline QR SVG & PNG generator
 │   ├── pwa.js                 # Web App Manifest & Service Worker

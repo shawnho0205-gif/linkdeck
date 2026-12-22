@@ -11,13 +11,12 @@ function escapeHtml(s) {
 export function renderRemotePage({ roomId, defaultLang = "zh-TW", lang: requestedLang } = {}) {
   const lang = resolveViewerLang({ queryLang: requestedLang, fallback: defaultLang });
   const t = getDict(lang);
-  const safeRoom = escapeHtml(roomId);
   const i18nBundle = getViewerI18nBundle();
   return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="theme-color" content="#F7F6F2">
 <title>${escapeHtml(t.remoteTitle)}</title>
@@ -25,6 +24,13 @@ export function renderRemotePage({ roomId, defaultLang = "zh-TW", lang: requeste
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="/_remote/annotate.js"></script>
+<script type="module">
+  import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+  window.__linkdeckPdfJs = pdfjsLib;
+  window.dispatchEvent(new Event("linkdeck-pdfjs"));
+</script>
 <style>
 :root{
   --paper:#F7F6F2;--surface:#FFFFFF;--ink:#111111;--muted:#6B6964;
@@ -35,13 +41,13 @@ export function renderRemotePage({ roomId, defaultLang = "zh-TW", lang: requeste
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background:var(--paper);color:var(--ink);font-family:var(--font);user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .shell{
-  height:100dvh;display:flex;flex-direction:column;gap:14px;
-  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-  max-width:440px;margin:0 auto;
+  height:100dvh;display:flex;flex-direction:column;
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
+  max-width:520px;margin:0 auto;position:relative;
 }
 .top{
   background:var(--surface);border:1px solid var(--line);border-radius:2px;
-  padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;
+  padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;
 }
 .status-wrap{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
 .dot{width:7px;height:7px;border-radius:999px;background:var(--yellow);flex-shrink:0}
@@ -49,132 +55,112 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 .dot.err{background:var(--vermilion)}
 .meta{min-width:0}
 .kicker{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
-.title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.04em}
-.top-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0}
-.page-pill{
-  font-family:var(--mono);font-size:18px;font-weight:500;letter-spacing:.08em;
-  color:var(--ink);flex-shrink:0;white-space:nowrap;
-}
-.page-pill .tot{font-size:12px;color:var(--muted);font-weight:400}
-.lang-switch{
-  display:inline-flex;align-items:center;gap:0;padding:2px 3px;
-  border-radius:2px;background:var(--surface);border:1px solid var(--line);
-}
-.lang-switch button{
-  appearance:none;border:none;background:transparent;color:var(--muted);
-  font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.08em;
-  line-height:1;padding:5px 6px;cursor:pointer;
-}
-.lang-switch button:hover{color:var(--ink)}
+.title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px;letter-spacing:.04em}
+.top-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
+.page-pill{font-family:var(--mono);font-size:16px;font-weight:500;letter-spacing:.08em;color:var(--ink);white-space:nowrap}
+.page-pill .tot{font-size:11px;color:var(--muted);font-weight:400}
+.lang-switch{display:inline-flex;align-items:center;padding:2px 3px;border-radius:2px;background:var(--surface);border:1px solid var(--line)}
+.lang-switch button{appearance:none;border:none;background:transparent;color:var(--muted);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.08em;line-height:1;padding:5px 6px;cursor:pointer}
 .lang-switch button.active{color:var(--cobalt);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .lang-sep{color:var(--muted);opacity:.45;font-family:var(--mono);font-size:10px;padding:0 1px}
 
-.main-pad{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
-.btn{
-  border:1px solid var(--line);border-radius:2px;font:inherit;color:var(--ink);cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-  background:var(--surface);
-  transition:transform .08s ease,background-color .12s ease,border-color .12s ease,color .12s ease;
-}
-.btn:active{transform:scale(.985)}
-.btn:disabled{opacity:.38;transform:none}
-.btn-next{
-  flex:1.7;background:var(--ink);border-color:var(--ink);color:#FFFFFF;
-}
-.btn-next:active{background:#000}
-.btn-prev{flex:1}
-.btn-prev:active{background:var(--paper)}
-.btn-big-label{font-size:26px;font-weight:650;letter-spacing:.08em}
-.btn-big-sub{font-family:var(--mono);font-size:11px;letter-spacing:.18em;opacity:.72}
-.btn svg{width:28px;height:28px}
-
-.quick-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;flex-shrink:0}
-.q-btn{
-  height:58px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
-  color:var(--ink);font:inherit;font-size:11px;font-weight:600;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;
-}
-.q-btn:active{background:var(--paper)}
-.q-btn.active{background:var(--ink);border-color:var(--ink);color:#FFFFFF}
-.q-btn.active-yellow{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
-.q-btn svg{width:16px;height:16px}
-
-.jump-row{
-  display:none;gap:8px;background:var(--surface);border:1px solid var(--line);
-  border-radius:2px;padding:8px;flex-shrink:0;
-}
-.jump-row.open{display:flex}
-.jump-input{
-  flex:1;height:42px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
-  color:var(--ink);font-family:var(--mono);font-size:16px;text-align:center;padding:0 10px;
-}
-.jump-input:focus{outline:none;border-color:var(--cobalt);box-shadow:0 0 0 3px rgba(30,64,255,.12)}
-.jump-go{
-  height:42px;padding:0 16px;border-radius:2px;border:none;background:var(--ink);
-  color:#FFF;font:inherit;font-size:13px;font-weight:600;cursor:pointer;
-}
-
-.draw-ui{display:none;flex:1;flex-direction:column;gap:10px;min-height:0}
-.shell.drawing .main-pad,
-.shell.drawing .jump-row,
-.shell.drawing .quick-grid{display:none}
-.shell.drawing .draw-ui{display:flex}
-.pad-wrap{
-  flex:1;min-height:0;display:grid;place-items:center;
-  background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:8px;
-}
-.pad-stage{
-  position:relative;width:100%;max-height:100%;
-  background:#FFFFFF;border:1px solid var(--line);
+.stage-wrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 0;position:relative}
+.stage{
+  flex:1;min-height:0;position:relative;overflow:hidden;
+  background:var(--surface);border:1px solid var(--line);border-radius:2px;
   touch-action:none;
 }
-.pad-stage canvas{
-  display:block;width:100%;height:100%;
-  touch-action:none;cursor:crosshair;
+.page-layer{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+.page-frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#FFF;box-shadow:0 8px 24px rgba(17,17,17,.08)}
+.page-frame.board-black{background:#1A1A18}
+.page-frame canvas,.page-frame .ink{position:absolute;inset:0;width:100%;height:100%;display:block}
+.page-frame .ink{pointer-events:none}
+.nav-hit{position:absolute;top:0;bottom:0;width:18%;z-index:3;border:0;background:transparent;padding:0}
+.nav-hit.prev{left:0}.nav-hit.next{right:0}
+.shell:not(.mode-browse) .nav-hit{display:none}
+.reset-zoom{
+  display:none;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:6;
+  height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.94);
+  color:var(--ink);font:inherit;font-size:12px;font-weight:600;box-shadow:0 6px 18px rgba(17,17,17,.08);
 }
-.tool-row,.swatch-row,.draw-actions,.draw-nav{
-  display:flex;gap:8px;flex-shrink:0;
+.reset-zoom.show{display:inline-flex;align-items:center}
+
+.secondary{
+  display:none;flex-shrink:0;margin:0 0 8px;padding:8px;gap:8px;
+  background:var(--surface);border:1px solid var(--line);border-radius:2px;
+  flex-direction:column;
 }
-.tool-btn,.draw-act,.nav-mini{
-  flex:1;height:42px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
-  color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+.shell.show-draw .secondary.draw,.shell.show-annot .secondary.annot{display:flex}
+.tool-row,.swatch-row,.size-row,.act-row{display:flex;gap:6px;align-items:center}
+.tool-btn,.size-btn,.act-btn{
+  flex:1;min-width:0;height:36px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
+  color:var(--ink);font:inherit;font-size:11px;font-weight:600;cursor:pointer;padding:0 4px;
 }
-.tool-btn.active,.draw-act.active{background:var(--ink);border-color:var(--ink);color:#FFFFFF}
-.swatch-row{justify-content:space-between;align-items:center;padding:2px 2px}
+.tool-btn.active,.size-btn.active,.act-btn.active{background:var(--ink);border-color:var(--ink);color:#FFF}
+.swatch-row{justify-content:space-between;padding:0 2px}
 .swatch-row.is-eraser{opacity:.38;pointer-events:none}
-.swatch{
-  width:34px;height:34px;border-radius:999px;border:1px solid var(--line);
-  background:var(--swatch);padding:0;cursor:pointer;flex:0 0 auto;
+.swatch{width:30px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--swatch);padding:0;cursor:pointer}
+.swatch.active{box-shadow:0 0 0 2px #FFF,0 0 0 3px var(--ink)}
+
+.primary{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex-shrink:0;
+  padding:8px 0 max(10px,env(safe-area-inset-bottom));
 }
-.swatch.active{box-shadow:0 0 0 2px #FFFFFF,0 0 0 3px var(--ink)}
-.draw-nav .nav-mini{height:46px;font-size:13px}
+.p-btn{
+  height:56px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
+  color:var(--ink);font:inherit;font-size:10px;font-weight:600;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;
+}
+.p-btn.active{background:var(--ink);border-color:var(--ink);color:#FFF}
+.p-btn svg{width:16px;height:16px}
+
+.more-backdrop{position:fixed;inset:0;background:rgba(17,17,17,.22);opacity:0;pointer-events:none;z-index:40;transition:opacity .18s ease}
+.more-backdrop.open{opacity:1;pointer-events:auto}
+.more-sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:min(78dvh,640px);
+  background:#FFFcf8;border-top:1px solid var(--line);border-radius:12px 12px 0 0;
+  transform:translateY(110%);transition:transform .22s cubic-bezier(.22,1,.36,1);
+  display:flex;flex-direction:column;padding:10px 12px max(14px,env(safe-area-inset-bottom));
+}
+.more-sheet.open{transform:translateY(0)}
+.more-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.more-title{font-size:14px;font-weight:650}
+.more-close{height:32px;padding:0 10px;border:1px solid var(--line);background:var(--surface);border-radius:2px;font:inherit;font-size:12px}
+.more-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.more-act{height:40px;border:1px solid var(--line);background:var(--surface);border-radius:2px;font:inherit;font-size:12px;font-weight:600}
+.more-act.active{background:var(--ink);border-color:var(--ink);color:#FFF}
+.thumb-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-bottom:8px}
+.thumb-card{border:1px solid var(--line);background:var(--surface);border-radius:2px;padding:6px;text-align:left;position:relative}
+.thumb-card.active{border-color:var(--ink)}
+.thumb-card.bookmarked::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:999px;background:var(--cobalt)}
+.thumb-box{width:100%;background:#F4F3EF;overflow:hidden}
+.thumb-box canvas{display:block;width:100%;height:auto}
+.thumb-label{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:4px}
+
+.composer{
+  display:none;position:fixed;left:10px;right:10px;z-index:60;
+  background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:8px;
+  box-shadow:0 12px 32px rgba(17,17,17,.12);
+}
+.composer.open{display:flex;flex-direction:column;gap:8px}
+.composer textarea{
+  width:100%;min-height:72px;resize:none;border:1px solid var(--line);border-radius:2px;
+  font:inherit;font-size:16px;padding:8px;color:var(--ink);background:#FFF;
+}
+.composer-row{display:flex;gap:8px}
+.composer-row button{flex:1;height:38px;border-radius:2px;border:1px solid var(--line);background:var(--surface);font:inherit;font-size:13px;font-weight:600}
+.composer-row .save{background:var(--ink);border-color:var(--ink);color:#FFF}
+.composer-row .danger{color:var(--vermilion)}
 @media (orientation:landscape) and (max-height:520px){
-  .shell{max-width:none;gap:8px;padding:8px 10px}
-  .shell.drawing{
-    display:grid;
-    grid-template-columns:minmax(0,1fr) minmax(220px,34vw);
-    grid-template-rows:auto minmax(0,1fr);
-    gap:8px;
-  }
-  .shell.drawing .top{grid-column:1 / -1;padding:8px 10px}
-  .shell.drawing .kicker,.shell.drawing .sub{display:none}
-  .shell.drawing .draw-ui{
-    grid-column:1 / -1;
-    display:grid;
-    grid-template-columns:minmax(0,1fr) minmax(220px,34vw);
-    grid-template-rows:auto auto auto auto;
-    gap:8px;
-    min-height:0;
-  }
-  .shell.drawing .pad-wrap{grid-row:1 / -1;padding:6px}
-  .tool-btn,.draw-act,.nav-mini,.draw-nav .nav-mini{height:34px;font-size:11px}
-  .swatch{width:28px;height:28px}
+  .shell{max-width:none}
+  .p-btn{height:44px}
+  .primary{padding-bottom:6px}
 }
 </style>
 </head>
 <body>
-<main class="shell" id="shell">
+<main class="shell mode-browse" id="shell">
   <header class="top">
     <div class="status-wrap">
       <span id="dot" class="dot"></span>
@@ -187,115 +173,156 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     <div class="top-side">
       <div class="page-pill"><span id="curPage">--</span><span class="tot"> / <span id="totPage">--</span></span></div>
       <div class="lang-switch" role="group" data-i18n-aria="fbLang" aria-label="${escapeHtml(t.fbLang)}">
-        <button type="button" data-lang="zh-TW" aria-pressed="${lang === "zh-TW" ? "true" : "false"}">繁</button>
+        <button type="button" data-lang="zh-TW">繁</button>
         <span class="lang-sep" aria-hidden="true">·</span>
-        <button type="button" data-lang="en" aria-pressed="${lang === "en" ? "true" : "false"}">EN</button>
+        <button type="button" data-lang="en">EN</button>
         <span class="lang-sep" aria-hidden="true">·</span>
-        <button type="button" data-lang="ko" aria-pressed="${lang === "ko" ? "true" : "false"}">한</button>
+        <button type="button" data-lang="ko">한</button>
       </div>
     </div>
   </header>
 
-  <section class="main-pad">
-    <button id="nextBtn" type="button" class="btn btn-next" data-i18n-aria="fbNext" aria-label="${escapeHtml(t.fbNext)}">
-      <span class="btn-big-label" data-i18n="remoteNext">${escapeHtml(t.remoteNext)}</span>
-      <span class="btn-big-sub" data-i18n="remoteNextSub">${escapeHtml(t.remoteNextSub)}</span>
-    </button>
-    <button id="prevBtn" type="button" class="btn btn-prev" data-i18n-aria="fbPrev" aria-label="${escapeHtml(t.fbPrev)}">
-      <span class="btn-big-label" data-i18n="remotePrev">${escapeHtml(t.remotePrev)}</span>
-      <span class="btn-big-sub" data-i18n="remotePrevSub">${escapeHtml(t.remotePrevSub)}</span>
-    </button>
+  <section class="stage-wrap">
+    <div id="stage" class="stage" data-i18n-aria="remoteDrawPad" aria-label="${escapeHtml(t.remoteDrawPad)}">
+      <div id="pageLayer" class="page-layer">
+        <div id="pageFrame" class="page-frame">
+          <canvas id="pageCanvas"></canvas>
+          <canvas id="inkCanvas" class="ink"></canvas>
+        </div>
+      </div>
+      <button type="button" class="nav-hit prev" id="stagePrev" data-i18n-aria="remotePrev" aria-label="${escapeHtml(t.remotePrev)}"></button>
+      <button type="button" class="nav-hit next" id="stageNext" data-i18n-aria="remoteNext" aria-label="${escapeHtml(t.remoteNext)}"></button>
+      <button type="button" id="resetZoomBtn" class="reset-zoom" data-i18n="remoteResetZoom">${escapeHtml(t.remoteResetZoom)}</button>
+    </div>
   </section>
 
-  <form id="jumpRow" class="jump-row">
-    <input id="jumpInput" class="jump-input" type="number" inputmode="numeric" min="1" data-i18n-ph="remoteJumpPh" placeholder="${escapeHtml(t.remoteJumpPh)}">
-    <button type="submit" class="jump-go" data-i18n="remoteJumpGo">${escapeHtml(t.remoteJumpGo)}</button>
-  </form>
-
-  <nav class="quick-grid" data-i18n-aria="remoteQuick" aria-label="${escapeHtml(t.remoteQuick)}">
-    <button id="jumpToggleBtn" type="button" class="q-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
-      <span data-i18n="remoteJump">${escapeHtml(t.remoteJump)}</span>
-    </button>
-    <button id="drawToggleBtn" type="button" class="q-btn" data-i18n-aria="remoteDraw" aria-label="${escapeHtml(t.remoteDraw)}">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-      <span data-i18n="remoteDraw">${escapeHtml(t.remoteDraw)}</span>
-    </button>
-    <button id="blackoutBtn" type="button" class="q-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="12" rx="1"/><path d="M8 21h8"/></svg>
-      <span data-i18n="remoteBlackout">${escapeHtml(t.remoteBlackout)}</span>
-    </button>
-    <button id="firstBtn" type="button" class="q-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
-      <span data-i18n="remoteFirst">${escapeHtml(t.remoteFirst)}</span>
-    </button>
-    <button id="lastBtn" type="button" class="q-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
-      <span data-i18n="remoteLast">${escapeHtml(t.remoteLast)}</span>
-    </button>
-  </nav>
-
-  <section id="drawUi" class="draw-ui" data-i18n-aria="remoteDrawPad" aria-label="${escapeHtml(t.remoteDrawPad)}">
-    <div class="pad-wrap">
-      <div id="padStage" class="pad-stage">
-        <canvas id="padCanvas" data-i18n-aria="remoteDrawPad" aria-label="${escapeHtml(t.remoteDrawPad)}"></canvas>
-      </div>
+  <section id="drawStrip" class="secondary draw" data-i18n-aria="remoteDrawTools" aria-label="${escapeHtml(t.remoteDrawTools)}">
+    <div class="tool-row">
+      <button type="button" class="tool-btn active" data-draw="pen" data-i18n="remotePen">${escapeHtml(t.remotePen)}</button>
+      <button type="button" class="tool-btn" data-draw="highlighter" data-i18n="remoteHighlighter">${escapeHtml(t.remoteHighlighter)}</button>
+      <button type="button" class="tool-btn" data-draw="line" data-i18n="remoteLine">${escapeHtml(t.remoteLine)}</button>
+      <button type="button" class="tool-btn" data-draw="arrow" data-i18n="remoteArrow">${escapeHtml(t.remoteArrow)}</button>
+      <button type="button" class="tool-btn" data-draw="rect" data-i18n="remoteRect">${escapeHtml(t.remoteRect)}</button>
+      <button type="button" class="tool-btn" data-draw="eraser" data-i18n="remoteEraser">${escapeHtml(t.remoteEraser)}</button>
     </div>
-    <div class="tool-row" role="group" data-i18n-aria="remoteDrawTools" aria-label="${escapeHtml(t.remoteDrawTools)}">
-      <button id="penToolBtn" type="button" class="tool-btn active" data-tool="pen" data-i18n="remotePen">${escapeHtml(t.remotePen)}</button>
-      <button id="hiToolBtn" type="button" class="tool-btn" data-tool="highlighter" data-i18n="remoteHighlighter">${escapeHtml(t.remoteHighlighter)}</button>
-      <button id="eraserToolBtn" type="button" class="tool-btn" data-tool="eraser" data-i18n="remoteEraser">${escapeHtml(t.remoteEraser)}</button>
-    </div>
-    <div id="swatchRow" class="swatch-row" role="group" data-i18n-aria="remoteDrawColors" aria-label="${escapeHtml(t.remoteDrawColors)}">
+    <div id="drawSwatches" class="swatch-row" data-i18n-aria="remoteDrawColors" aria-label="${escapeHtml(t.remoteDrawColors)}">
       <button type="button" class="swatch active" data-color="#E03A2B" style="--swatch:#E03A2B" data-i18n-aria="remoteColorVermilion" aria-label="${escapeHtml(t.remoteColorVermilion)}"></button>
       <button type="button" class="swatch" data-color="#1E40FF" style="--swatch:#1E40FF" data-i18n-aria="remoteColorCobalt" aria-label="${escapeHtml(t.remoteColorCobalt)}"></button>
       <button type="button" class="swatch" data-color="#F5C419" style="--swatch:#F5C419" data-i18n-aria="remoteColorYellow" aria-label="${escapeHtml(t.remoteColorYellow)}"></button>
       <button type="button" class="swatch" data-color="#16A34A" style="--swatch:#16A34A" data-i18n-aria="remoteColorGreen" aria-label="${escapeHtml(t.remoteColorGreen)}"></button>
       <button type="button" class="swatch" data-color="#111111" style="--swatch:#111111" data-i18n-aria="remoteColorInk" aria-label="${escapeHtml(t.remoteColorInk)}"></button>
     </div>
-    <div class="draw-actions">
-      <button id="undoBtn" type="button" class="draw-act" data-i18n="remoteUndo">${escapeHtml(t.remoteUndo)}</button>
-      <button id="clearBtn" type="button" class="draw-act" data-i18n="remoteClear">${escapeHtml(t.remoteClear)}</button>
-      <button id="exitDrawBtn" type="button" class="draw-act" data-i18n="remoteExitDraw">${escapeHtml(t.remoteExitDraw)}</button>
-    </div>
-    <div class="draw-nav">
-      <button id="drawPrevBtn" type="button" class="nav-mini" data-i18n="remotePrev">${escapeHtml(t.remotePrev)}</button>
-      <button id="drawNextBtn" type="button" class="nav-mini" data-i18n="remoteNext">${escapeHtml(t.remoteNext)}</button>
+    <div class="act-row">
+      <button type="button" class="act-btn" id="drawUndoBtn" data-i18n="remoteUndo">${escapeHtml(t.remoteUndo)}</button>
     </div>
   </section>
+
+  <section id="annotStrip" class="secondary annot">
+    <div class="tool-row">
+      <button type="button" class="tool-btn active" data-annot="text" data-i18n="remoteText">${escapeHtml(t.remoteText)}</button>
+      <button type="button" class="tool-btn" data-annot="mask" data-i18n="remoteMask">${escapeHtml(t.remoteMask)}</button>
+    </div>
+    <div class="size-row" id="sizeRow">
+      <button type="button" class="size-btn" data-size="s" data-i18n="remoteSizeS">${escapeHtml(t.remoteSizeS)}</button>
+      <button type="button" class="size-btn active" data-size="m" data-i18n="remoteSizeM">${escapeHtml(t.remoteSizeM)}</button>
+      <button type="button" class="size-btn" data-size="l" data-i18n="remoteSizeL">${escapeHtml(t.remoteSizeL)}</button>
+      <button type="button" class="size-btn" data-size="xl" data-i18n="remoteSizeXL">${escapeHtml(t.remoteSizeXL)}</button>
+    </div>
+    <div id="annotSwatches" class="swatch-row">
+      <button type="button" class="swatch active" data-color="#E03A2B" style="--swatch:#E03A2B"></button>
+      <button type="button" class="swatch" data-color="#1E40FF" style="--swatch:#1E40FF"></button>
+      <button type="button" class="swatch" data-color="#F5C419" style="--swatch:#F5C419"></button>
+      <button type="button" class="swatch" data-color="#16A34A" style="--swatch:#16A34A"></button>
+      <button type="button" class="swatch" data-color="#111111" style="--swatch:#111111"></button>
+    </div>
+    <div class="act-row">
+      <button type="button" class="act-btn" id="annotUndoBtn" data-i18n="remoteUndo">${escapeHtml(t.remoteUndo)}</button>
+    </div>
+  </section>
+
+  <nav class="primary" aria-label="${escapeHtml(t.remoteQuick)}">
+    <button type="button" class="p-btn active" data-mode="browse" id="modeBrowse">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <span data-i18n="remoteBrowse">${escapeHtml(t.remoteBrowse)}</span>
+    </button>
+    <button type="button" class="p-btn" data-mode="laser" id="modeLaser">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+      <span data-i18n="remoteLaser">${escapeHtml(t.remoteLaser)}</span>
+    </button>
+    <button type="button" class="p-btn" data-mode="draw" id="modeDraw">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+      <span data-i18n="remoteDraw">${escapeHtml(t.remoteDraw)}</span>
+    </button>
+    <button type="button" class="p-btn" data-mode="annot" id="modeAnnot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h10M4 17h13"/></svg>
+      <span data-i18n="remoteAnnotate">${escapeHtml(t.remoteAnnotate)}</span>
+    </button>
+    <button type="button" class="p-btn" data-mode="more" id="modeMore">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>
+      <span data-i18n="remoteMore">${escapeHtml(t.remoteMore)}</span>
+    </button>
+  </nav>
 </main>
+
+<div id="moreBackdrop" class="more-backdrop"></div>
+<aside id="moreSheet" class="more-sheet" aria-hidden="true">
+  <div class="more-head">
+    <div class="more-title" data-i18n="remoteMore">${escapeHtml(t.remoteMore)}</div>
+    <button type="button" class="more-close" id="moreClose" data-i18n="close">${escapeHtml(t.close)}</button>
+  </div>
+  <div class="more-actions">
+    <button type="button" class="more-act" id="bookmarkBtn" data-i18n="remoteBookmark">${escapeHtml(t.remoteBookmark)}</button>
+    <button type="button" class="more-act" id="bookmarkFilterBtn" data-i18n="remoteShowBookmarks">${escapeHtml(t.remoteShowBookmarks)}</button>
+    <button type="button" class="more-act" id="insertWhiteBtn" data-i18n="remoteWhiteboard">${escapeHtml(t.remoteWhiteboard)}</button>
+    <button type="button" class="more-act" id="insertBlackBtn" data-i18n="remoteBlackboard">${escapeHtml(t.remoteBlackboard)}</button>
+    <button type="button" class="more-act" id="toggleBoardBtn" data-i18n="remoteToggleBoard">${escapeHtml(t.remoteToggleBoard)}</button>
+    <button type="button" class="more-act" id="deleteBoardBtn" data-i18n="remoteDeleteBoard">${escapeHtml(t.remoteDeleteBoard)}</button>
+    <button type="button" class="more-act" id="clearPageBtn" data-i18n="remoteClearPage">${escapeHtml(t.remoteClearPage)}</button>
+    <button type="button" class="more-act" id="downloadNotesBtn" data-i18n="remoteDownloadNotes">${escapeHtml(t.remoteDownloadNotes)}</button>
+    <button type="button" class="more-act" id="blackoutBtn" data-i18n="remoteBlackout">${escapeHtml(t.remoteBlackout)}</button>
+  </div>
+  <div class="more-title" data-i18n="remoteThumbs" style="margin:4px 0 8px">${escapeHtml(t.remoteThumbs)}</div>
+  <div id="thumbGrid" class="thumb-grid"></div>
+</aside>
+
+<div id="composer" class="composer">
+  <textarea id="composerInput" data-i18n-ph="remoteTextPh" placeholder="${escapeHtml(t.remoteTextPh)}" maxlength="240"></textarea>
+  <div class="composer-row">
+    <button type="button" class="danger" id="composerDelete" data-i18n="remoteTextDelete">${escapeHtml(t.remoteTextDelete)}</button>
+    <button type="button" class="save" id="composerSave" data-i18n="remoteTextSave">${escapeHtml(t.remoteTextSave)}</button>
+  </div>
+</div>
+
 <script>
 (()=>{
   const ROOM=${JSON.stringify(roomId)};
   const LANG_KEY=${JSON.stringify(VIEWER_LANG_KEY)};
   const I18N_BUNDLE=${JSON.stringify(i18nBundle).replace(/</g, "\\u003c")};
   const SERVER_LANG=${JSON.stringify(lang)};
+  const A=window.LinkDeckAnnotate;
   const $=id=>document.getElementById(id);
   const shell=$("shell"),dot=$("dot"),docTitle=$("docTitle"),statusText=$("statusText");
-  const curPage=$("curPage"),totPage=$("totPage"),blackoutBtn=$("blackoutBtn");
-  const jumpRow=$("jumpRow"),jumpInput=$("jumpInput");
-  const padStage=$("padStage"),padCanvas=$("padCanvas"),swatchRow=$("swatchRow");
-  let ws=null,pingTimer=null,reconnTimer=null,hostCount=0,total=0;
-  let uiLang=SERVER_LANG;
-  let lastStatusKey="remoteConnecting";
-  let titleLocked=false;
-  let lastPage=null;
-  let lastViewKey="";
-  let currentViewKey="single:0";
-  let stageAspect=16/9;
-  let pageNotes={};
-  let drawMode=false;
-  let drawTool="pen";
-  let penColor="#E03A2B";
-  let hiColor="#F5C419";
-  let hiPrimed=false;
-  let strokes=[];
-  let liveStroke=null;
-  let drawing=false;
-  let pendingPts=[];
-  let flushTimer=null;
-  let lastFlush=0;
+  const curPage=$("curPage"),totPage=$("totPage");
+  const stage=$("stage"),pageLayer=$("pageLayer"),pageFrame=$("pageFrame");
+  const pageCanvas=$("pageCanvas"),inkCanvas=$("inkCanvas");
+  const moreSheet=$("moreSheet"),moreBackdrop=$("moreBackdrop"),thumbGrid=$("thumbGrid");
+  const composer=$("composer"),composerInput=$("composerInput");
+  const resetZoomBtn=$("resetZoomBtn");
   const offscreen=document.createElement("canvas");
+
+  let ws=null,pingTimer=null,reconnTimer=null,hostCount=0,total=0,pdfCount=0;
+  let uiLang=SERVER_LANG,lastStatusKey="remoteConnecting",titleLocked=false;
+  let currentViewKey="single:0",deck=[],bookmarks=[],pdfUrl="";
+  let stageAspect=16/9,boardTheme="";
+  let pageNotes={},items=[],liveStroke=null,liveMask=null,laser={on:false,x:0.5,y:0.5};
+  let mode="browse",drawTool="pen",annotTool="text";
+  let penColor="#E03A2B",hiColor="#F5C419",textColor="#E03A2B",textSize="m";
+  let drawing=false,pendingPts=[],flushTimer=null,lastFlush=0;
+  let zoom=1,panX=0,panY=0,pointers=new Map(),pinch=null,panDrag=null;
+  let pdfDoc=null,pdfLoading=null,thumbObserver=null,thumbsBuilt=false,bookmarkOnly=false;
+  let textDrag=null,maskDrag=null,laserTimer=null,lastLaser=0,editingText=null;
+  let currentDeckIndex=0;
+  let renderedKey="";
 
   function parseLangParam(raw){
     const v=String(raw||"").trim().toLowerCase().replace(/_/g,"-");
@@ -356,6 +383,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     });
     if(!titleLocked)docTitle.textContent=t("remoteTitle");
     statusText.textContent=t(lastStatusKey);
+    updateBookmarkUi();
   }
   document.querySelectorAll(".lang-switch [data-lang]").forEach(btn=>{
     btn.addEventListener("click",()=>applyLang(btn.getAttribute("data-lang"),true));
@@ -378,141 +406,165 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     vib();
     sendRaw(Object.assign({type:"cmd",action},extra||{}));
   }
-  function currentColor(){return drawTool==="highlighter"?hiColor:penColor;}
-  function toolWidth(tool){return tool==="highlighter"?0.022:tool==="eraser"?0.034:0.0045;}
-  function toolAlpha(tool){return tool==="highlighter"?0.35:1;}
-  function newStrokeId(){return "s"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  function newId(prefix){return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  function currentDrawColor(){return drawTool==="highlighter"?hiColor:penColor;}
+  function darkBoard(){return boardTheme==="black";}
 
-  function layoutPad(){
-    const wrap=padStage.parentElement;
-    const maxW=Math.max(80,wrap.clientWidth-16);
-    const maxH=Math.max(80,wrap.clientHeight-16);
+  function currentDeckItem(){return deck[currentDeckIndex]||null;}
+
+  function layoutStage(){
+    const maxW=Math.max(80,stage.clientWidth-8);
+    const maxH=Math.max(80,stage.clientHeight-8);
     let w=maxW,h=w/stageAspect;
     if(h>maxH){h=maxH;w=h*stageAspect;}
-    padStage.style.width=Math.floor(w)+"px";
-    padStage.style.height=Math.floor(h)+"px";
-    padStage.style.aspectRatio=String(stageAspect);
-    resizePadCanvas();
+    pageFrame.style.width=Math.floor(w)+"px";
+    pageFrame.style.height=Math.floor(h)+"px";
+    pageFrame.classList.toggle("board-black",darkBoard());
+    resizeCanvases();
+    applyLocalZoom();
+    renderCurrentPage();
   }
-  function resizePadCanvas(){
-    const rect=padStage.getBoundingClientRect();
+  function resizeCanvases(){
+    const rect=pageFrame.getBoundingClientRect();
     const dpr=Math.min(window.devicePixelRatio||1,2.5);
-    const cssW=Math.max(1,rect.width),cssH=Math.max(1,rect.height);
-    padCanvas.style.width=cssW+"px";
-    padCanvas.style.height=cssH+"px";
-    const pw=Math.max(1,Math.round(cssW*dpr)),ph=Math.max(1,Math.round(cssH*dpr));
-    if(padCanvas.width!==pw||padCanvas.height!==ph){padCanvas.width=pw;padCanvas.height=ph;}
-    redrawPad();
+    const cssW=Math.max(1,pageFrame.clientWidth),cssH=Math.max(1,pageFrame.clientHeight);
+    let resized=false;
+    [pageCanvas,inkCanvas].forEach(cv=>{
+      cv.style.width=cssW+"px";cv.style.height=cssH+"px";
+      const pw=Math.max(1,Math.round(cssW*dpr)),ph=Math.max(1,Math.round(cssH*dpr));
+      if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;resized=true;}
+    });
+    if(resized)renderedKey="";
+    redrawInk();
   }
-  function strokeWidthPx(stroke,cssW){
-    return Math.max(1.25,(Number(stroke.width)||toolWidth(stroke.tool))*cssW);
+  function redrawInk(){
+    const ctx=inkCanvas.getContext("2d");
+    const dpr=Math.min(window.devicePixelRatio||1,2.5);
+    const cssW=inkCanvas.width/dpr,cssH=inkCanvas.height/dpr;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,inkCanvas.width,inkCanvas.height);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    A.paintItems(ctx,items,cssW,cssH,dpr,offscreen,{darkBoard:darkBoard(),liveStroke,liveMask,laser:mode==="laser"?laser:null});
   }
-  function traceStroke(ctx,pts,cssW,cssH){
-    if(!pts.length)return;
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x*cssW,pts[0].y*cssH);
-    if(pts.length===1){
-      ctx.lineTo(pts[0].x*cssW+0.01,pts[0].y*cssH);
-    }else{
-      for(let i=1;i<pts.length-1;i++){
-        const mx=((pts[i].x+pts[i+1].x)/2)*cssW;
-        const my=((pts[i].y+pts[i+1].y)/2)*cssH;
-        ctx.quadraticCurveTo(pts[i].x*cssW,pts[i].y*cssH,mx,my);
-      }
-      const last=pts[pts.length-1];
-      ctx.lineTo(last.x*cssW,last.y*cssH);
-    }
-    ctx.stroke();
+  function rememberNotes(){if(currentViewKey)pageNotes[currentViewKey]=A.cloneItems(items);}
+  function loadNotes(viewKey){
+    currentViewKey=viewKey||currentViewKey;
+    items=A.cloneItems(pageNotes[currentViewKey]||[]);
+    liveStroke=null;liveMask=null;pendingPts=[];drawing=false;
+    redrawInk();
   }
-  function paintStroke(targetCtx,stroke,cssW,cssH,dpr){
-    const tool=stroke.tool==="highlighter"?"highlighter":stroke.tool==="eraser"?"eraser":"pen";
-    if(tool==="highlighter"){
-      offscreen.width=targetCtx.canvas.width;
-      offscreen.height=targetCtx.canvas.height;
-      const octx=offscreen.getContext("2d");
-      octx.setTransform(dpr,0,0,dpr,0,0);
-      octx.clearRect(0,0,cssW,cssH);
-      octx.lineCap="round";octx.lineJoin="round";
-      octx.strokeStyle=stroke.color;octx.globalAlpha=1;
-      octx.lineWidth=strokeWidthPx(stroke,cssW);
-      traceStroke(octx,stroke.points,cssW,cssH);
-      targetCtx.save();
-      targetCtx.setTransform(1,0,0,1,0,0);
-      targetCtx.globalCompositeOperation="source-over";
-      targetCtx.globalAlpha=0.35;
-      targetCtx.drawImage(offscreen,0,0);
-      targetCtx.restore();
-      targetCtx.setTransform(dpr,0,0,dpr,0,0);
+  function applyLocalZoom(){
+    zoom=Math.max(1,Math.min(4,zoom));
+    if(zoom<=1.001){zoom=1;panX=0;panY=0;}
+    pageLayer.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")";
+    resetZoomBtn.classList.toggle("show",zoom>1.01);
+  }
+  function sendZoom(){
+    const rect=pageFrame.getBoundingClientRect();
+    const stageRect=stage.getBoundingClientRect();
+    const cx=rect.width?((stageRect.left+stageRect.width/2)-rect.left)/rect.width:0.5;
+    const cy=rect.height?((stageRect.top+stageRect.height/2)-rect.top)/rect.height:0.5;
+    sendRaw({type:"zoom",scale:zoom,cx:Math.max(0,Math.min(1,cx)),cy:Math.max(0,Math.min(1,cy)),viewKey:currentViewKey});
+  }
+  function resetZoom(sync){
+    zoom=1;panX=0;panY=0;applyLocalZoom();
+    if(sync!==false)sendZoom();
+  }
+
+  async function ensurePdf(){
+    if(pdfDoc||!pdfUrl)return pdfDoc;
+    if(pdfLoading)return pdfLoading;
+    const start=()=>{
+      const lib=window.__linkdeckPdfJs;
+      if(!lib)return Promise.reject(new Error("pdfjs"));
+      pdfLoading=lib.getDocument({
+        url:pdfUrl,
+        cMapUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/",
+        cMapPacked:true,
+        standardFontDataUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/",
+        disableRange:true,disableStream:true
+      }).promise.then(doc=>{pdfDoc=doc;return doc;});
+      return pdfLoading;
+    };
+    if(window.__linkdeckPdfJs)return start();
+    await Promise.race([
+      new Promise(res=>window.addEventListener("linkdeck-pdfjs",res,{once:true})),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error("pdfjs-timeout")),8000))
+    ]);
+    return start();
+  }
+  let renderSeq=0;
+  async function renderCurrentPage(){
+    const item=currentDeckItem();
+    const dpr=Math.min(window.devicePixelRatio||1,2.5);
+    const cssW=Math.max(1,pageFrame.clientWidth),cssH=Math.max(1,pageFrame.clientHeight);
+    const key=[currentViewKey, item&&item.t, item&&(item.id||item.i), item&&item.theme, Math.round(cssW), Math.round(cssH)].join(":");
+    if(renderedKey===key && pageCanvas.width>10){ redrawInk(); return; }
+    const seq=++renderSeq;
+    const ctx=pageCanvas.getContext("2d",{alpha:false});
+    ctx.setTransform(1,0,0,1,0,0);
+    if(item&&item.t==="b"){
+      ctx.fillStyle=item.theme==="black"?"#1A1A18":"#FFFFFF";
+      ctx.fillRect(0,0,pageCanvas.width,pageCanvas.height);
+      renderedKey=key;
+      redrawInk();
       return;
     }
-    targetCtx.save();
-    targetCtx.lineCap="round";targetCtx.lineJoin="round";
-    targetCtx.lineWidth=strokeWidthPx(stroke,cssW);
-    if(tool==="eraser"){
-      targetCtx.globalCompositeOperation="destination-out";
-      targetCtx.strokeStyle="rgba(17,17,17,1)";
-      targetCtx.globalAlpha=1;
-    }else{
-      targetCtx.globalCompositeOperation="source-over";
-      targetCtx.strokeStyle=stroke.color;
-      targetCtx.globalAlpha=1;
-    }
-    traceStroke(targetCtx,stroke.points,cssW,cssH);
-    targetCtx.restore();
+    ctx.fillStyle="#FFFFFF";
+    ctx.fillRect(0,0,pageCanvas.width,pageCanvas.height);
+    try{
+      const doc=await ensurePdf();
+      if(seq!==renderSeq)return;
+      if(!doc||!item)return;
+      const page=await doc.getPage((item.i||0)+1);
+      const base=page.getViewport({scale:1});
+      stageAspect=base.width/base.height;
+      const vp=page.getViewport({scale:pageCanvas.width/base.width});
+      await page.render({canvasContext:pageCanvas.getContext("2d",{alpha:false}),viewport:vp}).promise;
+      if(seq===renderSeq)renderedKey=key;
+    }catch(err){console.error(err);}
+    if(seq===renderSeq)redrawInk();
   }
-  function redrawPad(){
-    const ctx=padCanvas.getContext("2d");
-    const dpr=Math.min(window.devicePixelRatio||1,2.5);
-    const cssW=padCanvas.width/dpr,cssH=padCanvas.height/dpr;
-    ctx.setTransform(1,0,0,1,0,0);
-    ctx.clearRect(0,0,padCanvas.width,padCanvas.height);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    for(const stroke of strokes)paintStroke(ctx,stroke,cssW,cssH,dpr);
-    if(liveStroke)paintStroke(ctx,liveStroke,cssW,cssH,dpr);
+
+  function setMode(next){
+    if(mode==="laser"&&next!=="laser")sendRaw({type:"laser",on:false,viewKey:currentViewKey});
+    mode=next;
+    shell.classList.toggle("mode-browse",mode==="browse");
+    shell.classList.toggle("show-draw",mode==="draw");
+    shell.classList.toggle("show-annot",mode==="annot");
+    document.querySelectorAll(".p-btn").forEach(btn=>btn.classList.toggle("active",btn.getAttribute("data-mode")===mode|| (mode!=="more"&&false)));
+    $("modeBrowse").classList.toggle("active",mode==="browse");
+    $("modeLaser").classList.toggle("active",mode==="laser");
+    $("modeDraw").classList.toggle("active",mode==="draw");
+    $("modeAnnot").classList.toggle("active",mode==="annot");
+    $("modeMore").classList.toggle("active",moreSheet.classList.contains("open"));
+    if(mode!=="annot")closeComposer(false);
+    layoutStage();
   }
-  function cloneStrokes(list){
-    return (list||[]).map(s=>({id:s.id,tool:s.tool,color:s.color,width:s.width,alpha:s.alpha,viewKey:s.viewKey,points:(s.points||[]).map(p=>({x:p.x,y:p.y}))}));
+  function openMore(){
+    moreSheet.classList.add("open");
+    moreBackdrop.classList.add("open");
+    moreSheet.setAttribute("aria-hidden","false");
+    $("modeMore").classList.add("active");
+    buildThumbs();
   }
-  function rememberCurrentNotes(){
-    if(currentViewKey)pageNotes[currentViewKey]=cloneStrokes(strokes);
+  function closeMore(){
+    moreSheet.classList.remove("open");
+    moreBackdrop.classList.remove("open");
+    moreSheet.setAttribute("aria-hidden","true");
+    $("modeMore").classList.remove("active");
   }
-  function loadNotesForView(viewKey){
-    currentViewKey=viewKey||currentViewKey;
-    strokes=cloneStrokes(pageNotes[currentViewKey]||[]);
-    liveStroke=null;pendingPts=[];drawing=false;
-    redrawPad();
-  }
-  function clearLocalDrawings(){
-    strokes=[];liveStroke=null;pendingPts=[];drawing=false;
-    if(currentViewKey)pageNotes[currentViewKey]=[];
-    redrawPad();
-  }
-  function syncToolUi(){
-    document.querySelectorAll(".tool-btn").forEach(btn=>{
-      btn.classList.toggle("active",btn.getAttribute("data-tool")===drawTool);
-    });
-    swatchRow.classList.toggle("is-eraser",drawTool==="eraser");
-    const color=currentColor();
-    document.querySelectorAll(".swatch").forEach(btn=>{
-      btn.classList.toggle("active",btn.getAttribute("data-color")===color);
-    });
-  }
-  function setDrawMode(on){
-    drawMode=Boolean(on);
-    shell.classList.toggle("drawing",drawMode);
-    $("drawToggleBtn").classList.toggle("active",drawMode);
-    if(drawMode){layoutPad();syncToolUi();}
-  }
-  function normPoint(ev){
-    const rect=padCanvas.getBoundingClientRect();
-    const x=rect.width? (ev.clientX-rect.left)/rect.width : 0;
-    const y=rect.height? (ev.clientY-rect.top)/rect.height : 0;
-    return {x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))};
+
+  function pagePoint(ev){
+    const rect=pageFrame.getBoundingClientRect();
+    const x=rect.width?(ev.clientX-rect.left)/rect.width:0;
+    const y=rect.height?(ev.clientY-rect.top)/rect.height:0;
+    return {x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y)),inside:x>=0&&x<=1&&y>=0&&y<=1};
   }
   function flushMoves(force){
     if(!liveStroke||!pendingPts.length)return;
     const now=Date.now();
-    if(!force && now-lastFlush<20)return;
+    if(!force&&now-lastFlush<20)return;
     const pts=pendingPts.splice(0,pendingPts.length).map(p=>[p.x,p.y]);
     lastFlush=now;
     sendRaw({type:"draw_move",id:liveStroke.id,pts,viewKey:liveStroke.viewKey||currentViewKey});
@@ -521,127 +573,446 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     if(flushTimer)return;
     flushTimer=setTimeout(()=>{flushTimer=null;flushMoves(true);},20);
   }
-
-  padCanvas.addEventListener("pointerdown",ev=>{
-    if(!drawMode)return;
-    ev.preventDefault();
-    padCanvas.setPointerCapture(ev.pointerId);
-    const pt=normPoint(ev);
-    drawing=true;
-    liveStroke={
-      id:newStrokeId(),
-      tool:drawTool,
-      color:drawTool==="eraser"?"#111111":currentColor(),
-      width:toolWidth(drawTool),
-      alpha:toolAlpha(drawTool),
-      points:[pt]
-    };
-    pendingPts=[];
-    liveStroke.viewKey=currentViewKey;
-    sendRaw({type:"draw_start",id:liveStroke.id,x:pt.x,y:pt.y,color:liveStroke.color,tool:liveStroke.tool,width:liveStroke.width,alpha:liveStroke.alpha,viewKey:currentViewKey});
-    redrawPad();
-  });
-  padCanvas.addEventListener("pointermove",ev=>{
-    if(!drawing||!liveStroke)return;
-    ev.preventDefault();
-    const pt=normPoint(ev);
-    const last=liveStroke.points[liveStroke.points.length-1];
-    if(last && Math.hypot(pt.x-last.x,pt.y-last.y)<0.0015)return;
-    liveStroke.points.push(pt);
-    pendingPts.push(pt);
-    redrawPad();
-    scheduleFlush();
-  });
-  function endStroke(ev){
-    if(!drawing||!liveStroke)return;
-    if(ev)ev.preventDefault();
-    const pt=ev?normPoint(ev):liveStroke.points[liveStroke.points.length-1];
-    if(pt){
-      const last=liveStroke.points[liveStroke.points.length-1];
-      if(!last||last.x!==pt.x||last.y!==pt.y){liveStroke.points.push(pt);pendingPts.push(pt);}
-    }
-    flushMoves(true);
-    sendRaw({type:"draw_end",id:liveStroke.id,x:pt?pt.x:undefined,y:pt?pt.y:undefined,viewKey:liveStroke.viewKey||currentViewKey});
-    strokes.push(liveStroke);
-    liveStroke=null;drawing=false;pendingPts=[];
-    rememberCurrentNotes();
-    redrawPad();
+  function sendLaser(pt,on){
+    const now=Date.now();
+    if(on&&now-lastLaser<24)return;
+    lastLaser=now;
+    laser={on:Boolean(on),x:pt?pt.x:laser.x,y:pt?pt.y:laser.y};
+    sendRaw({type:"laser",on:Boolean(on),x:laser.x,y:laser.y,viewKey:currentViewKey});
+    redrawInk();
   }
-  padCanvas.addEventListener("pointerup",endStroke);
-  padCanvas.addEventListener("pointercancel",endStroke);
 
-  document.querySelectorAll(".tool-btn").forEach(btn=>{
+  function placeComposer(){
+    const vv=window.visualViewport;
+    const kb=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;
+    composer.style.bottom=Math.max(12,kb+12)+"px";
+  }
+  function openComposer(item,pt){
+    editingText=item||{id:newId("t"),x:pt?pt.x:0.12,y:pt?pt.y:0.12,text:"",size:textSize,color:textColor,kind:"text",isNew:!item};
+    composerInput.value=editingText.text||"";
+    composer.classList.add("open");
+    placeComposer();
+    setTimeout(()=>{composerInput.focus();composerInput.setSelectionRange(composerInput.value.length,composerInput.value.length);},30);
+  }
+  function closeComposer(save){
+    if(!composer.classList.contains("open"))return;
+    if(save&&editingText){
+      const text=composerInput.value.trim();
+      if(text){
+        const payload={kind:"text",id:editingText.id,x:editingText.x,y:editingText.y,text,size:editingText.size||textSize,color:editingText.color||textColor,viewKey:currentViewKey};
+        const idx=items.findIndex(it=>it.id===payload.id);
+        if(idx>=0)items[idx]=payload;else items.push(payload);
+        rememberNotes();
+        sendRaw({type:editingText.isNew&&idx<0?"text_add":"text_update",id:payload.id,x:payload.x,y:payload.y,text:payload.text,size:payload.size,color:payload.color,viewKey:currentViewKey});
+        redrawInk();
+      }else if(editingText.id&&!editingText.isNew){
+        items=items.filter(it=>it.id!==editingText.id);
+        rememberNotes();
+        sendRaw({type:"text_delete",id:editingText.id,viewKey:currentViewKey});
+        redrawInk();
+      }
+    }
+    composer.classList.remove("open");
+    composerInput.blur();
+    editingText=null;
+  }
+
+  stage.addEventListener("pointerdown",ev=>{
+    if(ev.target.closest(".nav-hit")||ev.target.closest(".reset-zoom"))return;
+    try{stage.setPointerCapture(ev.pointerId);}catch{}
+    pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(mode==="browse"){
+      if(pointers.size===2){
+        const pts=[...pointers.values()];
+        pinch={dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),zoom,panX,panY};
+        panDrag=null;
+      }else if(zoom>1){
+        panDrag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,panX,panY};
+      }
+      return;
+    }
+    const pt=pagePoint(ev);
+    if(!pt.inside)return;
+    if(mode==="laser"){sendLaser(pt,true);return;}
+    if(mode==="draw"){
+      drawing=true;
+      liveStroke={kind:"stroke",id:newId("s"),tool:drawTool,color:drawTool==="eraser"?"#111111":currentDrawColor(),width:A.toolWidth(drawTool),alpha:A.toolAlpha(drawTool),points:[pt],viewKey:currentViewKey};
+      pendingPts=[];
+      sendRaw({type:"draw_start",id:liveStroke.id,x:pt.x,y:pt.y,color:liveStroke.color,tool:liveStroke.tool,viewKey:currentViewKey});
+      redrawInk();
+      return;
+    }
+    if(mode==="annot"&&annotTool==="mask"){
+      const hit=A.hitMask(items,pt.x,pt.y);
+      if(hit){
+        sendRaw({type:"mask_toggle",id:hit.id,viewKey:currentViewKey});
+        hit.revealed=!hit.revealed;rememberNotes();redrawInk();
+        return;
+      }
+      maskDrag={x:pt.x,y:pt.y};
+      liveMask={kind:"mask",id:newId("m"),x:pt.x,y:pt.y,w:0.01,h:0.01,revealed:false};
+      redrawInk();
+      return;
+    }
+    if(mode==="annot"&&annotTool==="text"){
+      const hit=A.hitText(items,pt.x,pt.y,pageFrame.clientWidth,pageFrame.clientHeight);
+      if(hit){
+        textDrag={id:hit.id,startX:pt.x,startY:pt.y,origX:hit.x,origY:hit.y,moved:false,item:hit,t:Date.now()};
+      }else{
+        openComposer(null,pt);
+      }
+    }
+  });
+  stage.addEventListener("pointermove",ev=>{
+    if(pointers.has(ev.pointerId))pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(mode==="browse"){
+      if(pinch&&pointers.size>=2){
+        const pts=[...pointers.values()];
+        const dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+        zoom=Math.max(1,Math.min(4,pinch.zoom*(dist/Math.max(1,pinch.dist))));
+        applyLocalZoom();sendZoom();
+        return;
+      }
+      if(panDrag&&ev.pointerId===panDrag.id){
+        panX=panDrag.panX+(ev.clientX-panDrag.x);
+        panY=panDrag.panY+(ev.clientY-panDrag.y);
+        applyLocalZoom();sendZoom();
+      }
+      return;
+    }
+    const pt=pagePoint(ev);
+    if(mode==="laser"&&laser.on){sendLaser(pt,true);return;}
+    if(drawing&&liveStroke){
+      if(A.SHAPE_TOOLS[liveStroke.tool])liveStroke.points=[liveStroke.points[0],pt];
+      else{
+        const last=liveStroke.points[liveStroke.points.length-1];
+        if(last&&Math.hypot(pt.x-last.x,pt.y-last.y)<0.0015)return;
+        liveStroke.points.push(pt);
+      }
+      pendingPts.push(pt);redrawInk();scheduleFlush();
+      return;
+    }
+    if(maskDrag&&liveMask){
+      liveMask.x=Math.min(maskDrag.x,pt.x);liveMask.y=Math.min(maskDrag.y,pt.y);
+      liveMask.w=Math.max(0.01,Math.abs(pt.x-maskDrag.x));liveMask.h=Math.max(0.01,Math.abs(pt.y-maskDrag.y));
+      redrawInk();
+      return;
+    }
+    if(textDrag){
+      const dx=pt.x-textDrag.startX,dy=pt.y-textDrag.startY;
+      if(Math.hypot(dx,dy)>0.012)textDrag.moved=true;
+      if(textDrag.moved){
+        textDrag.item.x=Math.max(0,Math.min(0.92,textDrag.origX+dx));
+        textDrag.item.y=Math.max(0,Math.min(0.92,textDrag.origY+dy));
+        redrawInk();
+      }
+    }
+  });
+  function endPointer(ev){
+    pointers.delete(ev.pointerId);
+    if(pointers.size<2)pinch=null;
+    if(panDrag&&ev.pointerId===panDrag.id)panDrag=null;
+    if(mode==="laser"){laser.on=false;sendRaw({type:"laser",on:false,viewKey:currentViewKey});redrawInk();return;}
+    if(drawing&&liveStroke){
+      const pt=pagePoint(ev);
+      if(A.SHAPE_TOOLS[liveStroke.tool])liveStroke.points=[liveStroke.points[0],pt];
+      else liveStroke.points.push(pt);
+      pendingPts.push(pt);flushMoves(true);
+      sendRaw({type:"draw_end",id:liveStroke.id,x:pt.x,y:pt.y,viewKey:currentViewKey});
+      items.push(liveStroke);liveStroke=null;drawing=false;pendingPts=[];rememberNotes();redrawInk();
+      return;
+    }
+    if(maskDrag&&liveMask){
+      if(liveMask.w>0.03&&liveMask.h>0.03){
+        items.push(liveMask);
+        sendRaw({type:"mask_add",id:liveMask.id,x:liveMask.x,y:liveMask.y,w:liveMask.w,h:liveMask.h,viewKey:currentViewKey});
+        rememberNotes();
+      }
+      liveMask=null;maskDrag=null;redrawInk();
+      return;
+    }
+    if(textDrag){
+      if(textDrag.moved){
+        rememberNotes();
+        sendRaw({type:"text_move",id:textDrag.id,x:textDrag.item.x,y:textDrag.item.y,viewKey:currentViewKey});
+      }else if(Date.now()-textDrag.t<450){
+        openComposer(Object.assign({isNew:false},textDrag.item));
+      }
+      textDrag=null;
+    }
+  }
+  stage.addEventListener("pointerup",endPointer);
+  stage.addEventListener("pointercancel",endPointer);
+  stage.addEventListener("dblclick",ev=>{
+    if(mode!=="annot"||annotTool!=="text")return;
+    const pt=pagePoint(ev);
+    const hit=A.hitText(items,pt.x,pt.y,pageFrame.clientWidth,pageFrame.clientHeight);
+    if(hit)openComposer(Object.assign({isNew:false},hit));
+  });
+
+  $("stagePrev").addEventListener("click",()=>sendCmd("prev"));
+  $("stageNext").addEventListener("click",()=>sendCmd("next"));
+  resetZoomBtn.addEventListener("click",()=>resetZoom(true));
+  $("modeBrowse").addEventListener("click",()=>{closeMore();setMode("browse");});
+  $("modeLaser").addEventListener("click",()=>{closeMore();setMode("laser");});
+  $("modeDraw").addEventListener("click",()=>{closeMore();setMode("draw");});
+  $("modeAnnot").addEventListener("click",()=>{closeMore();setMode("annot");});
+  $("modeMore").addEventListener("click",()=>{
+    if(moreSheet.classList.contains("open"))closeMore();
+    else openMore();
+  });
+  $("moreClose").addEventListener("click",closeMore);
+  moreBackdrop.addEventListener("click",closeMore);
+
+  document.querySelectorAll("[data-draw]").forEach(btn=>{
     btn.addEventListener("click",()=>{
-      const next=btn.getAttribute("data-tool");
-      if(next==="highlighter" && !hiPrimed){hiColor="#F5C419";hiPrimed=true;}
-      drawTool=next==="highlighter"||next==="eraser"?next:"pen";
-      syncToolUi();
+      drawTool=btn.getAttribute("data-draw");
+      document.querySelectorAll("[data-draw]").forEach(b=>b.classList.toggle("active",b===btn));
+      $("drawSwatches").classList.toggle("is-eraser",drawTool==="eraser");
     });
   });
-  document.querySelectorAll(".swatch").forEach(btn=>{
+  document.querySelectorAll("[data-annot]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      annotTool=btn.getAttribute("data-annot");
+      document.querySelectorAll("[data-annot]").forEach(b=>b.classList.toggle("active",b===btn));
+      $("sizeRow").style.display=annotTool==="text"?"flex":"none";
+      $("annotSwatches").style.display=annotTool==="text"?"flex":"none";
+    });
+  });
+  document.querySelectorAll("#drawSwatches .swatch").forEach(btn=>{
     btn.addEventListener("click",()=>{
       const color=btn.getAttribute("data-color");
-      if(drawTool==="highlighter")hiColor=color;
-      else {drawTool="pen";penColor=color;}
-      syncToolUi();
+      if(drawTool==="highlighter")hiColor=color;else penColor=color;
+      document.querySelectorAll("#drawSwatches .swatch").forEach(b=>b.classList.toggle("active",b.getAttribute("data-color")===(drawTool==="highlighter"?hiColor:penColor)));
     });
   });
-  $("undoBtn").addEventListener("click",()=>{
+  document.querySelectorAll("#annotSwatches .swatch").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      textColor=btn.getAttribute("data-color");
+      document.querySelectorAll("#annotSwatches .swatch").forEach(b=>b.classList.toggle("active",b===btn));
+    });
+  });
+  document.querySelectorAll("[data-size]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      textSize=btn.getAttribute("data-size");
+      document.querySelectorAll("[data-size]").forEach(b=>b.classList.toggle("active",b===btn));
+    });
+  });
+  function undo(){
     vib();
     if(liveStroke){liveStroke=null;drawing=false;pendingPts=[];}
-    else strokes.pop();
-    rememberCurrentNotes();
+    else items.pop();
+    rememberNotes();
     sendRaw({type:"draw_undo",viewKey:currentViewKey});
-    redrawPad();
+    redrawInk();
+  }
+  $("drawUndoBtn").addEventListener("click",undo);
+  $("annotUndoBtn").addEventListener("click",undo);
+  $("composerSave").addEventListener("click",()=>closeComposer(true));
+  $("composerDelete").addEventListener("click",()=>{
+    if(editingText&&editingText.id){
+      items=items.filter(it=>it.id!==editingText.id);
+      rememberNotes();
+      sendRaw({type:"text_delete",id:editingText.id,viewKey:currentViewKey});
+      redrawInk();
+    }
+    composer.classList.remove("open");editingText=null;
   });
-  $("clearBtn").addEventListener("click",()=>{
-    vib();
-    clearLocalDrawings();
-    sendRaw({type:"draw_clear",viewKey:currentViewKey});
-  });
-  $("exitDrawBtn").addEventListener("click",()=>setDrawMode(false));
-  $("drawToggleBtn").addEventListener("click",()=>setDrawMode(!drawMode));
-  $("drawPrevBtn").addEventListener("click",()=>sendCmd("prev"));
-  $("drawNextBtn").addEventListener("click",()=>sendCmd("next"));
-  window.addEventListener("resize",()=>{if(drawMode)layoutPad();});
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize",placeComposer);
+    window.visualViewport.addEventListener("scroll",placeComposer);
+  }
 
-  function applyRemoteDraw(d){
+  function updateBookmarkUi(){
+    const marked=bookmarks.includes(currentDeckIndex);
+    $("bookmarkBtn").textContent=marked?t("remoteBookmarked"):t("remoteBookmark");
+    $("bookmarkBtn").classList.toggle("active",marked);
+    $("bookmarkFilterBtn").classList.toggle("active",bookmarkOnly);
+    const item=currentDeckItem();
+    const isBoard=item&&item.t==="b";
+    $("toggleBoardBtn").style.display=isBoard?"":"none";
+    $("deleteBoardBtn").style.display=isBoard?"":"none";
+  }
+  $("bookmarkBtn").addEventListener("click",()=>{
+    sendRaw({type:"bookmark_toggle",page:currentDeckIndex});
+  });
+  $("bookmarkFilterBtn").addEventListener("click",()=>{bookmarkOnly=!bookmarkOnly;buildThumbs();});
+  $("insertWhiteBtn").addEventListener("click",()=>{sendRaw({type:"board_insert",after:currentDeckIndex,theme:"white",id:newId("b")});closeMore();});
+  $("insertBlackBtn").addEventListener("click",()=>{sendRaw({type:"board_insert",after:currentDeckIndex,theme:"black",id:newId("b")});closeMore();});
+  $("toggleBoardBtn").addEventListener("click",()=>{
+    const item=currentDeckItem();
+    if(item&&item.t==="b")sendRaw({type:"board_theme",id:item.id,theme:item.theme==="black"?"white":"black"});
+  });
+  $("deleteBoardBtn").addEventListener("click",()=>{
+    const item=currentDeckItem();
+    if(item&&item.t==="b"){sendRaw({type:"board_delete",id:item.id});closeMore();}
+  });
+  $("clearPageBtn").addEventListener("click",()=>{
+    items=[];rememberNotes();
+    sendRaw({type:"draw_clear",viewKey:currentViewKey});
+    redrawInk();closeMore();
+  });
+  $("downloadNotesBtn").addEventListener("click",()=>{sendCmd("download_notes");closeMore();});
+  $("blackoutBtn").addEventListener("click",()=>sendCmd("blackout"));
+
+  async function renderThumb(card){
+    const idx=Number(card.dataset.page);
+    const item=deck[idx];
+    const canvas=card.querySelector("canvas");
+    if(!canvas||!item)return;
+    if(item.t==="b"){
+      canvas.width=160;canvas.height=Math.round(160/stageAspect);
+      const ctx=canvas.getContext("2d");
+      ctx.fillStyle=item.theme==="black"?"#1A1A18":"#FFFFFF";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      return;
+    }
+    try{
+      const doc=await ensurePdf();
+      if(!doc)return;
+      const page=await doc.getPage(item.i+1);
+      const base=page.getViewport({scale:1});
+      const vp=page.getViewport({scale:160/base.width});
+      canvas.width=Math.floor(vp.width);canvas.height=Math.floor(vp.height);
+      await page.render({canvasContext:canvas.getContext("2d",{alpha:false}),viewport:vp}).promise;
+    }catch{}
+  }
+  function buildThumbs(){
+    thumbGrid.innerHTML="";
+    if(thumbObserver)thumbObserver.disconnect();
+    thumbObserver=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        if(entry.isIntersecting){renderThumb(entry.target);thumbObserver.unobserve(entry.target);}
+      }
+    },{root:thumbGrid,rootMargin:"160px 0px"});
+    deck.forEach((item,idx)=>{
+      if(bookmarkOnly&&!bookmarks.includes(idx))return;
+      const btn=document.createElement("button");
+      btn.type="button";
+      btn.className="thumb-card"+(idx===currentDeckIndex?" active":"")+(bookmarks.includes(idx)?" bookmarked":"");
+      btn.dataset.page=String(idx);
+      const label=item.t==="b"?t("remoteBoardPage"):String(idx+1);
+      btn.innerHTML='<div class="thumb-box" style="aspect-ratio:'+stageAspect.toFixed(4)+'"><canvas></canvas></div><div class="thumb-label">'+label+"</div>";
+      btn.addEventListener("click",()=>{sendCmd("goto",{page:idx+1});closeMore();});
+      thumbGrid.appendChild(btn);
+      thumbObserver.observe(btn);
+    });
+    thumbsBuilt=true;
+    updateBookmarkUi();
+  }
+
+  function applyDeck(nextDeck,nextBookmarks,gotoPage){
+    if(Array.isArray(nextDeck)&&nextDeck.length)deck=nextDeck;
+    if(Array.isArray(nextBookmarks))bookmarks=nextBookmarks;
+    total=deck.length||total;
+    totPage.textContent=total>0?pad(total):"--";
+    if(thumbsBuilt&&moreSheet.classList.contains("open"))buildThumbs();
+    updateBookmarkUi();
+    if(gotoPage)sendCmd("goto",{page:gotoPage});
+  }
+
+  function applyRemote(d){
     const viewKey=d.viewKey||currentViewKey;
     if(d.type==="draw_sync"){
-      pageNotes[viewKey]=cloneStrokes(d.strokes||[]);
-      if(viewKey===currentViewKey)loadNotesForView(viewKey);
+      pageNotes[viewKey]=A.normalizeItems(d);
+      if(viewKey===currentViewKey)loadNotes(viewKey);
       return;
     }
     if(d.type==="draw_clear"){
       pageNotes[viewKey]=[];
-      if(viewKey===currentViewKey)clearLocalDrawings();
+      if(viewKey===currentViewKey){items=[];liveStroke=null;redrawInk();}
       return;
     }
     if(d.type==="draw_undo"){
-      if(viewKey===currentViewKey){strokes.pop();liveStroke=null;rememberCurrentNotes();redrawPad();}
-      else if(pageNotes[viewKey])pageNotes[viewKey].pop();
+      const bucket=pageNotes[viewKey]||[];
+      bucket.pop();pageNotes[viewKey]=bucket;
+      if(viewKey===currentViewKey){items=A.cloneItems(bucket);liveStroke=null;redrawInk();}
       return;
     }
     if(d.type==="draw_start"){
-      liveStroke={id:d.id,tool:d.tool||"pen",color:d.color||"#E03A2B",width:d.width,alpha:d.alpha,viewKey,points:[{x:d.x,y:d.y}]};
-      if(viewKey===currentViewKey)redrawPad();
+      liveStroke={kind:"stroke",id:d.id,tool:d.tool||"pen",color:d.color||"#E03A2B",width:d.width,alpha:d.alpha,viewKey,points:[{x:d.x,y:d.y}]};
+      if(viewKey===currentViewKey)redrawInk();
       return;
     }
-    if(d.type==="draw_move" && liveStroke && liveStroke.id===d.id && Array.isArray(d.pts)){
-      for(const pt of d.pts)liveStroke.points.push({x:pt[0],y:pt[1]});
-      if((liveStroke.viewKey||currentViewKey)===currentViewKey)redrawPad();
+    if(d.type==="draw_move"&&liveStroke&&liveStroke.id===d.id&&Array.isArray(d.pts)){
+      if(A.SHAPE_TOOLS[liveStroke.tool]){
+        const last=d.pts[d.pts.length-1];
+        liveStroke.points=[liveStroke.points[0],{x:last[0],y:last[1]}];
+      }else for(const pt of d.pts)liveStroke.points.push({x:pt[0],y:pt[1]});
+      if((liveStroke.viewKey||currentViewKey)===currentViewKey)redrawInk();
       return;
     }
-    if(d.type==="draw_end" && liveStroke && liveStroke.id===d.id){
-      if(Number.isFinite(d.x)&&Number.isFinite(d.y))liveStroke.points.push({x:d.x,y:d.y});
+    if(d.type==="draw_end"&&liveStroke&&liveStroke.id===d.id){
+      if(Number.isFinite(d.x)&&Number.isFinite(d.y)){
+        if(A.SHAPE_TOOLS[liveStroke.tool])liveStroke.points=[liveStroke.points[0],{x:d.x,y:d.y}];
+        else liveStroke.points.push({x:d.x,y:d.y});
+      }
       const key=liveStroke.viewKey||viewKey;
       const bucket=pageNotes[key]||[];
-      bucket.push(liveStroke);
-      pageNotes[key]=bucket;
-      if(key===currentViewKey)strokes=cloneStrokes(bucket);
-      liveStroke=null;
-      redrawPad();
+      bucket.push(liveStroke);pageNotes[key]=bucket;
+      if(key===currentViewKey)items=A.cloneItems(bucket);
+      liveStroke=null;redrawInk();
+      return;
     }
+    if(d.type==="text_add"||d.type==="text_update"){
+      const bucket=pageNotes[viewKey]||[];
+      const idx=bucket.findIndex(it=>it.id===d.item.id);
+      if(idx>=0)bucket[idx]=d.item;else bucket.push(d.item);
+      pageNotes[viewKey]=bucket;
+      if(viewKey===currentViewKey){items=A.cloneItems(bucket);redrawInk();}
+      return;
+    }
+    if(d.type==="text_move"){
+      const bucket=pageNotes[viewKey]||[];
+      const item=bucket.find(it=>it.id===d.id);
+      if(item){item.x=d.x;item.y=d.y;}
+      pageNotes[viewKey]=bucket;
+      if(viewKey===currentViewKey){items=A.cloneItems(bucket);redrawInk();}
+      return;
+    }
+    if(d.type==="text_delete"||d.type==="mask_delete"){
+      pageNotes[viewKey]=(pageNotes[viewKey]||[]).filter(it=>it.id!==d.id);
+      if(viewKey===currentViewKey){items=A.cloneItems(pageNotes[viewKey]);redrawInk();}
+      return;
+    }
+    if(d.type==="mask_add"){
+      const bucket=pageNotes[viewKey]||[];
+      bucket.push(d.item);pageNotes[viewKey]=bucket;
+      if(viewKey===currentViewKey){items=A.cloneItems(bucket);redrawInk();}
+      return;
+    }
+    if(d.type==="mask_toggle"){
+      const bucket=pageNotes[viewKey]||[];
+      const item=bucket.find(it=>it.id===d.id);
+      if(item)item.revealed=typeof d.revealed==="boolean"?d.revealed:!item.revealed;
+      pageNotes[viewKey]=bucket;
+      if(viewKey===currentViewKey){items=A.cloneItems(bucket);redrawInk();}
+    }
+  }
+
+  function applyState(d){
+    if(d.title){titleLocked=true;docTitle.textContent=d.title;}
+    if(d.pdfUrl)pdfUrl=d.pdfUrl;
+    if(Number(d.pdfCount)>0)pdfCount=Number(d.pdfCount);
+    if(Array.isArray(d.deck)&&d.deck.length)deck=d.deck;
+    else if(!deck.length&&pdfCount)deck=A.defaultDeck(pdfCount);
+    if(Array.isArray(d.bookmarks))bookmarks=d.bookmarks;
+    const page=Number(d.page)||1;
+    currentDeckIndex=Math.max(0,page-1);
+    const viewKey=typeof d.viewKey==="string"&&d.viewKey?d.viewKey:A.viewKeyForDeck(deck,currentDeckIndex,d.spread);
+    boardTheme=d.boardTheme||((currentDeckItem()&&currentDeckItem().t==="b")?currentDeckItem().theme:"");
+    if(currentViewKey!==viewKey){rememberNotes();loadNotes(viewKey);renderedKey="";}
+    else currentViewKey=viewKey;
+    curPage.textContent=pad(page);
+    total=Number(d.total)||deck.length||0;
+    totPage.textContent=total>0?pad(total):"--";
+    const aspect=Number(d.aspect);
+    if(Number.isFinite(aspect)&&aspect>0.2&&aspect<5)stageAspect=aspect;
+    $("blackoutBtn").classList.toggle("active",Boolean(d.blackout));
+    setStatus("ok",d.blackout?"remoteBlackoutOn":"remoteSynced");
+    layoutStage();
+    updateBookmarkUi();
+    if(thumbsBuilt&&moreSheet.classList.contains("open"))buildThumbs();
   }
 
   function connect(){
@@ -657,37 +1028,21 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     });
     ws.addEventListener("message",ev=>{
       let d;try{d=JSON.parse(ev.data);}catch{return;}
-      if(d.type==="state"){
-        if(d.title){titleLocked=true;docTitle.textContent=d.title;}
-        const page=Number(d.page)||1;
-        const viewKey=typeof d.viewKey==="string"&&d.viewKey?d.viewKey:("single:"+(page-1));
-        if(lastViewKey && lastViewKey!==viewKey){
-          rememberCurrentNotes();
-          loadNotesForView(viewKey);
-        }else{
-          currentViewKey=viewKey;
-        }
-        lastViewKey=viewKey;
-        lastPage=page;
-        curPage.textContent=pad(page);
-        total=Number(d.total)||0;
-        totPage.textContent=total>0?pad(total):"--";
-        if(total>0)jumpInput.max=String(total);
-        const aspect=Number(d.aspect);
-        if(Number.isFinite(aspect)&&aspect>0.2&&aspect<5){
-          stageAspect=aspect;
-          if(drawMode)layoutPad();
-        }
-        const on=Boolean(d.blackout);
-        blackoutBtn.classList.toggle("active",on);
-        blackoutBtn.classList.toggle("active-yellow",on);
-        setStatus("ok",on?"remoteBlackoutOn":"remoteSynced");
-      }else if(d.type==="peers"){
+      if(d.type==="state")applyState(d);
+      else if(d.type==="peers"){
         hostCount=Number(d.hosts)||0;
         if(hostCount>0)setStatus("ok","remoteSynced");
         else setStatus("warn","remoteHostGone");
-      }else if(String(d.type||"").indexOf("draw_")===0){
-        applyRemoteDraw(d);
+      }else if(d.type==="deck_sync"){
+        applyDeck(d.deck,d.bookmarks,d.goto);
+      }else if(d.type==="bookmark_sync"){
+        bookmarks=d.bookmarks||[];
+        updateBookmarkUi();
+        if(thumbsBuilt&&moreSheet.classList.contains("open"))buildThumbs();
+      }else if(d.type==="zoom"&&mode!=="browse"){
+        zoom=Number(d.scale)||1;applyLocalZoom();
+      }else if(String(d.type||"").indexOf("draw_")===0||String(d.type||"").indexOf("text_")===0||String(d.type||"").indexOf("mask_")===0){
+        applyRemote(d);
       }
     });
     ws.addEventListener("close",()=>{
@@ -698,29 +1053,12 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     ws.addEventListener("error",()=>{try{ws.close();}catch{}});
   }
 
-  $("nextBtn").addEventListener("click",()=>sendCmd("next"));
-  $("prevBtn").addEventListener("click",()=>sendCmd("prev"));
-  $("firstBtn").addEventListener("click",()=>sendCmd("first"));
-  $("lastBtn").addEventListener("click",()=>sendCmd("last"));
-  blackoutBtn.addEventListener("click",()=>sendCmd("blackout"));
-  $("jumpToggleBtn").addEventListener("click",()=>{
-    const open=jumpRow.classList.toggle("open");
-    if(open){jumpInput.value=curPage.textContent==="--"?"":String(parseInt(curPage.textContent,10)||"");jumpInput.focus();jumpInput.select();}
-  });
-  jumpRow.addEventListener("submit",e=>{
-    e.preventDefault();
-    const n=parseInt(jumpInput.value,10);
-    if(Number.isFinite(n)&&n>=1){
-      sendCmd("goto",{page:n});
-      jumpRow.classList.remove("open");
-      jumpInput.blur();
-    }
-  });
-
+  window.addEventListener("resize",()=>layoutStage());
   async function keepAwake(){try{if(navigator.wakeLock)await navigator.wakeLock.request("screen");}catch{}}
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){keepAwake();if(!ws||ws.readyState>1)connect();if(drawMode)layoutPad();}});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){keepAwake();if(!ws||ws.readyState>1)connect();layoutStage();}});
   keepAwake();
   connect();
+  layoutStage();
 })();
 </script>
 </body>
