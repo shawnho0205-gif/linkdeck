@@ -104,21 +104,45 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 .swatch.active{box-shadow:0 0 0 2px #FFF,0 0 0 3px var(--ink)}
 
 .primary{
-  display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex-shrink:0;
+  display:flex;align-items:stretch;gap:0;flex-shrink:0;
   padding:8px 0 max(10px,env(safe-area-inset-bottom));
 }
-.p-btn{
-  height:56px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
-  color:var(--ink);font:inherit;font-size:10px;font-weight:600;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;
+.dock-wrap{position:relative;flex:1;min-width:0;display:flex}
+.dock-scroll{
+  display:flex;align-items:stretch;gap:4px;flex:1;min-width:0;
+  overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;scroll-snap-type:x proximity;padding:0 2px 0 0;
 }
+.dock-scroll::-webkit-scrollbar{display:none}
+.dock-scroll.is-fit .p-btn{flex:1 1 0;min-width:0}
+.dock-fade{
+  pointer-events:none;position:absolute;top:0;right:0;bottom:0;width:22px;
+  background:linear-gradient(to right,rgba(247,246,242,0),var(--paper));
+  opacity:0;transition:opacity .16s ease;
+}
+.dock-wrap.is-overflow:not(.at-end) .dock-fade{opacity:1}
+.p-btn{
+  flex:0 0 auto;min-width:62px;height:56px;border-radius:2px;border:1px solid var(--line);background:var(--surface);
+  color:var(--ink);font:inherit;font-size:9px;font-weight:600;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;
+  padding:0 2px;scroll-snap-align:start;white-space:nowrap;
+}
+.p-btn span{max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap;line-height:1.15;letter-spacing:-.01em}
 .p-btn.active{background:var(--ink);border-color:var(--ink);color:#FFF}
-.p-btn svg{width:16px;height:16px}
+.p-btn.is-empty{opacity:.42}
+.p-btn.is-flash{transform:scale(.96);background:#F3F1EB}
+.p-btn svg{width:16px;height:16px;flex-shrink:0}
+.dock-more{
+  flex:0 0 auto;min-width:56px;margin-left:6px;
+  border-left:1px solid var(--line);border-radius:0;background:transparent;
+  box-shadow:none;
+}
+.dock-more.p-btn{background:var(--surface);border:1px solid var(--line);border-left:1px solid var(--line);border-radius:2px}
 
 .more-backdrop{position:fixed;inset:0;background:rgba(17,17,17,.22);opacity:0;pointer-events:none;z-index:40;transition:opacity .18s ease}
 .more-backdrop.open{opacity:1;pointer-events:auto}
 .more-sheet{
-  position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:min(78dvh,640px);
+  position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:min(86dvh,720px);
   background:#FFFcf8;border-top:1px solid var(--line);border-radius:12px 12px 0 0;
   transform:translateY(110%);transition:transform .22s cubic-bezier(.22,1,.36,1);
   display:flex;flex-direction:column;padding:10px 12px max(14px,env(safe-area-inset-bottom));
@@ -126,10 +150,45 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 .more-sheet.open{transform:translateY(0)}
 .more-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .more-title{font-size:14px;font-weight:650}
-.more-close{height:32px;padding:0 10px;border:1px solid var(--line);background:var(--surface);border-radius:2px;font:inherit;font-size:12px}
+.more-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.more-close,.more-customize{
+  height:44px;padding:0 12px;border:1px solid var(--line);background:var(--surface);border-radius:2px;
+  font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;
+}
+.more-customize.active{background:var(--ink);border-color:var(--ink);color:#FFF}
 .more-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-.more-act{height:40px;border:1px solid var(--line);background:var(--surface);border-radius:2px;font:inherit;font-size:12px;font-weight:600}
+.more-act{height:44px;border:1px solid var(--line);background:var(--surface);border-radius:2px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer}
 .more-act.active{background:var(--ink);border-color:var(--ink);color:#FFF}
+.more-context{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.more-context .more-act{width:100%}
+#moreNormal{display:flex;flex-direction:column;flex:1;min-height:0}
+#moreCustomize{display:none;flex:1;min-height:0;overflow:auto;padding-bottom:8px}
+.more-sheet.is-customize #moreNormal{display:none}
+.more-sheet.is-customize #moreCustomize{display:block}
+.dock-edit-kicker{
+  font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--muted);margin:10px 0 8px;
+}
+.dock-edit-row{
+  display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 10px;
+  border:1px solid var(--line);background:var(--surface);border-radius:2px;margin-bottom:6px;
+}
+.dock-edit-row .dock-edit-icon{width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--ink);flex-shrink:0}
+.dock-edit-row .dock-edit-icon svg{width:18px;height:18px}
+.dock-edit-name{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock-edit-btns{display:flex;gap:4px;flex-shrink:0}
+.dock-edit-btn{
+  min-width:44px;height:44px;padding:0 8px;border:1px solid var(--line);background:var(--paper);
+  color:var(--ink);font:inherit;font-size:16px;font-weight:600;border-radius:2px;cursor:pointer;
+}
+.dock-edit-btn:disabled{opacity:.35;cursor:default}
+.dock-edit-btn.pin,.dock-edit-btn.unpin{font-size:11px;min-width:76px;white-space:nowrap}
+.dock-edit-foot{display:flex;gap:8px;margin-top:12px}
+.dock-edit-foot button{
+  flex:1;height:44px;border:1px solid var(--line);background:var(--surface);border-radius:2px;
+  font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;
+}
+.dock-edit-foot .done{background:var(--ink);border-color:var(--ink);color:#FFF}
 .thumb-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-bottom:8px}
 .thumb-card{border:1px solid var(--line);background:var(--surface);border-radius:2px;padding:6px;text-align:left;position:relative}
 .thumb-card.active{border-color:var(--ink)}
@@ -156,6 +215,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   .shell{max-width:none}
   .p-btn{height:44px}
   .primary{padding-bottom:6px}
+  .dock-more{margin-left:6px}
 }
 </style>
 </head>
@@ -241,23 +301,11 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   </section>
 
   <nav class="primary" aria-label="${escapeHtml(t.remoteQuick)}">
-    <button type="button" class="p-btn active" data-mode="browse" id="modeBrowse">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <span data-i18n="remoteBrowse">${escapeHtml(t.remoteBrowse)}</span>
-    </button>
-    <button type="button" class="p-btn" data-mode="laser" id="modeLaser">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
-      <span data-i18n="remoteLaser">${escapeHtml(t.remoteLaser)}</span>
-    </button>
-    <button type="button" class="p-btn" data-mode="draw" id="modeDraw">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-      <span data-i18n="remoteDraw">${escapeHtml(t.remoteDraw)}</span>
-    </button>
-    <button type="button" class="p-btn" data-mode="annot" id="modeAnnot">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h10M4 17h13"/></svg>
-      <span data-i18n="remoteAnnotate">${escapeHtml(t.remoteAnnotate)}</span>
-    </button>
-    <button type="button" class="p-btn" data-mode="more" id="modeMore">
+    <div class="dock-wrap" id="dockWrap">
+      <div class="dock-scroll is-fit" id="dockScroll"></div>
+      <div class="dock-fade" aria-hidden="true"></div>
+    </div>
+    <button type="button" class="p-btn dock-more" data-mode="more" id="modeMore">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>
       <span data-i18n="remoteMore">${escapeHtml(t.remoteMore)}</span>
     </button>
@@ -267,22 +315,32 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 <div id="moreBackdrop" class="more-backdrop"></div>
 <aside id="moreSheet" class="more-sheet" aria-hidden="true">
   <div class="more-head">
-    <div class="more-title" data-i18n="remoteMore">${escapeHtml(t.remoteMore)}</div>
-    <button type="button" class="more-close" id="moreClose" data-i18n="close">${escapeHtml(t.close)}</button>
+    <div class="more-title" id="moreTitle" data-i18n="remoteMore">${escapeHtml(t.remoteMore)}</div>
+    <div class="more-head-actions">
+      <button type="button" class="more-customize" id="customizeDockBtn" data-i18n="remoteCustomize">${escapeHtml(t.remoteCustomize)}</button>
+      <button type="button" class="more-close" id="moreClose" data-i18n="close">${escapeHtml(t.close)}</button>
+    </div>
   </div>
-  <div class="more-actions">
-    <button type="button" class="more-act" id="bookmarkBtn" data-i18n="remoteBookmark">${escapeHtml(t.remoteBookmark)}</button>
-    <button type="button" class="more-act" id="bookmarkFilterBtn" data-i18n="remoteShowBookmarks">${escapeHtml(t.remoteShowBookmarks)}</button>
-    <button type="button" class="more-act" id="insertWhiteBtn" data-i18n="remoteWhiteboard">${escapeHtml(t.remoteWhiteboard)}</button>
-    <button type="button" class="more-act" id="insertBlackBtn" data-i18n="remoteBlackboard">${escapeHtml(t.remoteBlackboard)}</button>
-    <button type="button" class="more-act" id="toggleBoardBtn" data-i18n="remoteToggleBoard">${escapeHtml(t.remoteToggleBoard)}</button>
-    <button type="button" class="more-act" id="deleteBoardBtn" data-i18n="remoteDeleteBoard">${escapeHtml(t.remoteDeleteBoard)}</button>
-    <button type="button" class="more-act" id="clearPageBtn" data-i18n="remoteClearPage">${escapeHtml(t.remoteClearPage)}</button>
-    <button type="button" class="more-act" id="downloadNotesBtn" data-i18n="remoteDownloadNotes">${escapeHtml(t.remoteDownloadNotes)}</button>
-    <button type="button" class="more-act" id="blackoutBtn" data-i18n="remoteBlackout">${escapeHtml(t.remoteBlackout)}</button>
+  <div id="moreNormal">
+    <div class="more-actions" id="moreActions"></div>
+    <div class="more-context">
+      <button type="button" class="more-act" id="bookmarkFilterBtn" data-i18n="remoteShowBookmarks">${escapeHtml(t.remoteShowBookmarks)}</button>
+      <button type="button" class="more-act" id="toggleBoardBtn" data-i18n="remoteToggleBoard">${escapeHtml(t.remoteToggleBoard)}</button>
+      <button type="button" class="more-act" id="deleteBoardBtn" data-i18n="remoteDeleteBoard">${escapeHtml(t.remoteDeleteBoard)}</button>
+    </div>
+    <div class="more-title" data-i18n="remoteThumbs" style="margin:4px 0 8px">${escapeHtml(t.remoteThumbs)}</div>
+    <div id="thumbGrid" class="thumb-grid"></div>
   </div>
-  <div class="more-title" data-i18n="remoteThumbs" style="margin:4px 0 8px">${escapeHtml(t.remoteThumbs)}</div>
-  <div id="thumbGrid" class="thumb-grid"></div>
+  <div id="moreCustomize">
+    <div class="dock-edit-kicker" data-i18n="remoteDockPinned">${escapeHtml(t.remoteDockPinned)}</div>
+    <div id="pinnedEditList"></div>
+    <div class="dock-edit-kicker" data-i18n="remoteDockMoreSection">${escapeHtml(t.remoteDockMoreSection)}</div>
+    <div id="unpinnedEditList"></div>
+    <div class="dock-edit-foot">
+      <button type="button" id="dockResetBtn" data-i18n="remoteDockReset">${escapeHtml(t.remoteDockReset)}</button>
+      <button type="button" class="done" id="dockDoneBtn" data-i18n="remoteDockDone">${escapeHtml(t.remoteDockDone)}</button>
+    </div>
+  </div>
 </aside>
 
 <div id="composer" class="composer">
@@ -327,6 +385,30 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   let spreadOn=false,visiblePdfPages=[];
   let pageRenderTasks=[];
   let renderingPage=false,renderPageQueued=false;
+  const DOCK_KEY="linkdeck_remote_dock_v1";
+  const DOCK_CATALOG=["browse","draw","undo","laser","annot","eraser","clearPage","bookmark","whiteboard","blackboard","blackout","downloadNotes"];
+  const DEFAULT_PINNED=["browse","draw","undo","laser","annot"];
+  const DOCK_LABEL={
+    browse:"remoteDockBrowse",draw:"remoteDockDraw",undo:"remoteDockUndo",laser:"remoteDockLaser",annot:"remoteDockAnnot",
+    eraser:"remoteDockEraser",clearPage:"remoteDockClearPage",bookmark:"remoteDockBookmark",whiteboard:"remoteDockWhiteboard",
+    blackboard:"remoteDockBlackboard",blackout:"remoteDockBlackout",downloadNotes:"remoteDockDownloadNotes"
+  };
+  const DOCK_ICONS={
+    browse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+    draw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>',
+    undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 8H5V4"/><path d="M5.5 8.5A7.5 7.5 0 1 1 6 17"/></svg>',
+    laser:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>',
+    annot:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h10M4 17h13"/></svg>',
+    eraser:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15.5 13 7a2.1 2.1 0 0 1 3 3l-7.2 7.2H7.2L4.5 15.5z"/><path d="M9 20h11"/></svg>',
+    clearPage:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12"/></svg>',
+    bookmark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v16l-5-3.2L7 20V4z"/></svg>',
+    whiteboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="12" rx="1"/><path d="M8 19h8"/></svg>',
+    blackboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="12" rx="1" fill="currentColor" opacity=".18"/><path d="M8 19h8"/></svg>',
+    blackout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 12h16"/></svg>',
+    downloadNotes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg>'
+  };
+  let pinnedTools=DEFAULT_PINNED.slice();
+  let dockEditing=false,dockReady=false,blackoutOn=false;
 
   function parseLangParam(raw){
     const v=String(raw||"").trim().toLowerCase().replace(/_/g,"-");
@@ -388,11 +470,13 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     if(!titleLocked)docTitle.textContent=t("remoteTitle");
     statusText.textContent=t(lastStatusKey);
     updateBookmarkUi();
+    if(dockReady)refreshDockUi();
   }
   document.querySelectorAll(".lang-switch [data-lang]").forEach(btn=>{
     btn.addEventListener("click",()=>applyLang(btn.getAttribute("data-lang"),true));
   });
   applyLang(resolveClientLang(),false);
+  initDock();
 
   function pad(n){const v=Number(n);return Number.isFinite(v)&&v>0?String(v).padStart(2,"0"):"--";}
   function vib(){try{if(navigator.vibrate)navigator.vibrate(12);}catch{}}
@@ -463,6 +547,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     ctx.clearRect(0,0,inkCanvas.width,inkCanvas.height);
     ctx.setTransform(dpr,0,0,dpr,0,0);
     A.paintItems(ctx,items,cssW,cssH,dpr,offscreen,{darkBoard:darkBoard(),liveStroke,liveMask,laser:mode==="laser"?laser:null});
+    updateUndoDock();
   }
   function rememberNotes(){if(currentViewKey)pageNotes[currentViewKey]=A.cloneItems(items);}
   function loadNotes(viewKey){
@@ -598,18 +683,202 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     }
   }
 
+  function dockLabel(id){
+    if(id==="bookmark"&&bookmarks.includes(currentDeckIndex))return t("remoteBookmarked");
+    return t(DOCK_LABEL[id]||id);
+  }
+  function loadPinned(){
+    try{
+      const raw=localStorage.getItem(DOCK_KEY);
+      if(!raw)return DEFAULT_PINNED.slice();
+      const parsed=JSON.parse(raw);
+      const list=Array.isArray(parsed)?parsed:(parsed&&Array.isArray(parsed.pinned)?parsed.pinned:null);
+      if(!list||!list.length)return DEFAULT_PINNED.slice();
+      const seen=new Set(),pinned=[];
+      for(const id of list){
+        if(DOCK_CATALOG.includes(id)&&!seen.has(id)){seen.add(id);pinned.push(id);}
+      }
+      return pinned.length?pinned:DEFAULT_PINNED.slice();
+    }catch{
+      return DEFAULT_PINNED.slice();
+    }
+  }
+  function savePinned(){
+    try{localStorage.setItem(DOCK_KEY,JSON.stringify({pinned:pinnedTools}));}catch{}
+  }
+  function unpinnedTools(){
+    return DOCK_CATALOG.filter(id=>!pinnedTools.includes(id));
+  }
+  function updateDockOverflow(){
+    const wrap=$("dockWrap"),scroll=$("dockScroll");
+    if(!wrap||!scroll)return;
+    const overflowing=scroll.scrollWidth>scroll.clientWidth+2;
+    wrap.classList.toggle("is-overflow",overflowing);
+    wrap.classList.toggle("at-end",!overflowing||scroll.scrollLeft+scroll.clientWidth>=scroll.scrollWidth-3);
+  }
+  function updateUndoDock(){
+    const empty=!liveStroke&&items.length===0;
+    document.querySelectorAll('[data-tool="undo"]').forEach(btn=>btn.classList.toggle("is-empty",empty));
+  }
+  function updateDockState(){
+    document.querySelectorAll("[data-tool]").forEach(btn=>{
+      const id=btn.getAttribute("data-tool");
+      let on=false;
+      if(id==="browse")on=mode==="browse";
+      else if(id==="draw")on=mode==="draw"&&drawTool!=="eraser";
+      else if(id==="eraser")on=mode==="draw"&&drawTool==="eraser";
+      else if(id==="laser")on=mode==="laser";
+      else if(id==="annot")on=mode==="annot";
+      else if(id==="bookmark")on=bookmarks.includes(currentDeckIndex);
+      else if(id==="blackout")on=blackoutOn;
+      btn.classList.toggle("active",on);
+      if(btn.classList.contains("p-btn")||btn.classList.contains("more-act")){
+        const label=btn.querySelector("[data-dock-label]")||btn.querySelector("span");
+        if(label&&id)label.textContent=dockLabel(id);
+      }
+    });
+    $("modeMore").classList.toggle("active",moreSheet.classList.contains("open"));
+    updateUndoDock();
+  }
+  function renderDock(){
+    const scroll=$("dockScroll");
+    if(!scroll)return;
+    scroll.innerHTML="";
+    scroll.classList.toggle("is-fit",pinnedTools.length<=5);
+    for(const id of pinnedTools){
+      const btn=document.createElement("button");
+      btn.type="button";
+      btn.className="p-btn";
+      btn.dataset.tool=id;
+      btn.setAttribute("aria-label",dockLabel(id));
+      btn.innerHTML=DOCK_ICONS[id]+'<span data-dock-label></span>';
+      btn.querySelector("[data-dock-label]").textContent=dockLabel(id);
+      scroll.appendChild(btn);
+    }
+    updateDockState();
+    updateDockOverflow();
+  }
+  function renderMoreActions(){
+    const box=$("moreActions");
+    if(!box)return;
+    box.innerHTML="";
+    for(const id of unpinnedTools()){
+      const btn=document.createElement("button");
+      btn.type="button";
+      btn.className="more-act";
+      btn.dataset.tool=id;
+      if(id==="bookmark")btn.id="bookmarkBtn";
+      if(id==="blackout")btn.id="blackoutBtn";
+      btn.textContent=dockLabel(id);
+      box.appendChild(btn);
+    }
+    updateDockState();
+  }
+  function renderCustomize(){
+    const pinnedBox=$("pinnedEditList"),unpinnedBox=$("unpinnedEditList");
+    if(!pinnedBox||!unpinnedBox)return;
+    pinnedBox.innerHTML="";
+    unpinnedBox.innerHTML="";
+    pinnedTools.forEach((id,idx)=>{
+      const row=document.createElement("div");
+      row.className="dock-edit-row";
+      row.innerHTML='<span class="dock-edit-icon">'+DOCK_ICONS[id]+'</span><span class="dock-edit-name"></span><span class="dock-edit-btns"></span>';
+      row.querySelector(".dock-edit-name").textContent=dockLabel(id);
+      const btns=row.querySelector(".dock-edit-btns");
+      const left=document.createElement("button");
+      left.type="button";left.className="dock-edit-btn";left.textContent="↑";
+      left.setAttribute("aria-label",t("remoteDockMoveLeft"));
+      left.disabled=idx===0;
+      left.addEventListener("click",()=>movePinned(id,-1));
+      const right=document.createElement("button");
+      right.type="button";right.className="dock-edit-btn";right.textContent="↓";
+      right.setAttribute("aria-label",t("remoteDockMoveRight"));
+      right.disabled=idx===pinnedTools.length-1;
+      right.addEventListener("click",()=>movePinned(id,1));
+      const unpin=document.createElement("button");
+      unpin.type="button";unpin.className="dock-edit-btn unpin";unpin.textContent=t("remoteDockUnpin");
+      unpin.setAttribute("aria-label",t("remoteDockUnpin"));
+      unpin.title=t("remoteDockUnpin");
+      unpin.disabled=pinnedTools.length<=1;
+      unpin.addEventListener("click",()=>unpinTool(id));
+      btns.append(left,right,unpin);
+      pinnedBox.appendChild(row);
+    });
+    for(const id of unpinnedTools()){
+      const row=document.createElement("div");
+      row.className="dock-edit-row";
+      row.innerHTML='<span class="dock-edit-icon">'+DOCK_ICONS[id]+'</span><span class="dock-edit-name"></span><span class="dock-edit-btns"></span>';
+      row.querySelector(".dock-edit-name").textContent=dockLabel(id);
+      const pin=document.createElement("button");
+      pin.type="button";pin.className="dock-edit-btn pin";pin.textContent=t("remoteDockPin");
+      pin.setAttribute("aria-label",t("remoteDockPin"));
+      pin.title=t("remoteDockPin");
+      pin.addEventListener("click",()=>pinTool(id));
+      row.querySelector(".dock-edit-btns").appendChild(pin);
+      unpinnedBox.appendChild(row);
+    }
+  }
+  function refreshDockUi(){
+    renderDock();
+    renderMoreActions();
+    if(dockEditing)renderCustomize();
+    const title=$("moreTitle");
+    if(title)title.textContent=dockEditing?t("remoteCustomize"):t("remoteMore");
+  }
+  function persistDock(){
+    savePinned();
+    refreshDockUi();
+    updateBookmarkUi();
+  }
+  function movePinned(id,dir){
+    const i=pinnedTools.indexOf(id),j=i+dir;
+    if(i<0||j<0||j>=pinnedTools.length)return;
+    const tmp=pinnedTools[i];pinnedTools[i]=pinnedTools[j];pinnedTools[j]=tmp;
+    persistDock();
+  }
+  function unpinTool(id){
+    if(pinnedTools.length<=1)return;
+    pinnedTools=pinnedTools.filter(item=>item!==id);
+    persistDock();
+  }
+  function pinTool(id){
+    if(!DOCK_CATALOG.includes(id)||pinnedTools.includes(id))return;
+    pinnedTools.push(id);
+    persistDock();
+  }
+  function resetDock(){
+    pinnedTools=DEFAULT_PINNED.slice();
+    persistDock();
+  }
+  function setDockEditing(on){
+    dockEditing=Boolean(on);
+    moreSheet.classList.toggle("is-customize",dockEditing);
+    $("customizeDockBtn").classList.toggle("active",dockEditing);
+    $("moreTitle").textContent=dockEditing?t("remoteCustomize"):t("remoteMore");
+    if(dockEditing)renderCustomize();
+    else{
+      renderMoreActions();
+      if(!thumbsBuilt)buildThumbs();
+    }
+  }
+  function initDock(){
+    pinnedTools=loadPinned();
+    dockReady=true;
+    refreshDockUi();
+  }
+  function setDrawTool(tool){
+    drawTool=tool;
+    document.querySelectorAll("[data-draw]").forEach(b=>b.classList.toggle("active",b.getAttribute("data-draw")===drawTool));
+    $("drawSwatches").classList.toggle("is-eraser",drawTool==="eraser");
+    updateDockState();
+  }
   function setMode(next){
     if(mode==="laser"&&next!=="laser")sendRaw({type:"laser",on:false,viewKey:currentViewKey});
     mode=next;
     shell.classList.toggle("mode-browse",mode==="browse");
     shell.classList.toggle("show-draw",mode==="draw");
     shell.classList.toggle("show-annot",mode==="annot");
-    document.querySelectorAll(".p-btn").forEach(btn=>btn.classList.toggle("active",btn.getAttribute("data-mode")===mode|| (mode!=="more"&&false)));
-    $("modeBrowse").classList.toggle("active",mode==="browse");
-    $("modeLaser").classList.toggle("active",mode==="laser");
-    $("modeDraw").classList.toggle("active",mode==="draw");
-    $("modeAnnot").classList.toggle("active",mode==="annot");
-    $("modeMore").classList.toggle("active",moreSheet.classList.contains("open"));
+    updateDockState();
     if(mode!=="annot")closeComposer(false);
     layoutStage();
   }
@@ -618,13 +887,57 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     moreBackdrop.classList.add("open");
     moreSheet.setAttribute("aria-hidden","false");
     $("modeMore").classList.add("active");
+    renderMoreActions();
     buildThumbs();
   }
   function closeMore(){
+    if(dockEditing)setDockEditing(false);
     moreSheet.classList.remove("open");
     moreBackdrop.classList.remove("open");
     moreSheet.setAttribute("aria-hidden","true");
     $("modeMore").classList.remove("active");
+  }
+  function runDockTool(id){
+    if(id==="browse"||id==="laser"||id==="annot"){
+      closeMore();
+      setMode(id);
+      return;
+    }
+    if(id==="draw"){
+      closeMore();
+      if(drawTool==="eraser")setDrawTool("pen");
+      setMode("draw");
+      return;
+    }
+    if(id==="eraser"){
+      closeMore();
+      setDrawTool("eraser");
+      setMode("draw");
+      return;
+    }
+    if(id==="undo"){undo();return;}
+    if(id==="clearPage"){
+      items=[];rememberNotes();
+      sendRaw({type:"draw_clear",viewKey:currentViewKey});
+      redrawInk();closeMore();
+      return;
+    }
+    if(id==="bookmark"){
+      sendRaw({type:"bookmark_toggle",page:currentDeckIndex});
+      return;
+    }
+    if(id==="whiteboard"){
+      sendRaw({type:"board_insert",after:currentDeckIndex,theme:"white",id:newId("b")});
+      closeMore();
+      return;
+    }
+    if(id==="blackboard"){
+      sendRaw({type:"board_insert",after:currentDeckIndex,theme:"black",id:newId("b")});
+      closeMore();
+      return;
+    }
+    if(id==="blackout"){sendCmd("blackout");return;}
+    if(id==="downloadNotes"){sendCmd("download_notes");closeMore();}
   }
 
   function pagePoint(ev){
@@ -825,23 +1138,27 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   $("stagePrev").addEventListener("click",()=>sendCmd("prev"));
   $("stageNext").addEventListener("click",()=>sendCmd("next"));
   resetZoomBtn.addEventListener("click",()=>resetZoom(true));
-  $("modeBrowse").addEventListener("click",()=>{closeMore();setMode("browse");});
-  $("modeLaser").addEventListener("click",()=>{closeMore();setMode("laser");});
-  $("modeDraw").addEventListener("click",()=>{closeMore();setMode("draw");});
-  $("modeAnnot").addEventListener("click",()=>{closeMore();setMode("annot");});
+  $("dockScroll").addEventListener("click",ev=>{
+    const btn=ev.target.closest("[data-tool]");
+    if(btn)runDockTool(btn.getAttribute("data-tool"));
+  });
+  $("dockScroll").addEventListener("scroll",updateDockOverflow,{passive:true});
+  $("moreActions").addEventListener("click",ev=>{
+    const btn=ev.target.closest("[data-tool]");
+    if(btn)runDockTool(btn.getAttribute("data-tool"));
+  });
   $("modeMore").addEventListener("click",()=>{
     if(moreSheet.classList.contains("open"))closeMore();
     else openMore();
   });
   $("moreClose").addEventListener("click",closeMore);
+  $("customizeDockBtn").addEventListener("click",()=>setDockEditing(!dockEditing));
+  $("dockResetBtn").addEventListener("click",resetDock);
+  $("dockDoneBtn").addEventListener("click",()=>setDockEditing(false));
   moreBackdrop.addEventListener("click",closeMore);
 
   document.querySelectorAll("[data-draw]").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-      drawTool=btn.getAttribute("data-draw");
-      document.querySelectorAll("[data-draw]").forEach(b=>b.classList.toggle("active",b===btn));
-      $("drawSwatches").classList.toggle("is-eraser",drawTool==="eraser");
-    });
+    btn.addEventListener("click",()=>setDrawTool(btn.getAttribute("data-draw")));
   });
   document.querySelectorAll("[data-annot]").forEach(btn=>{
     btn.addEventListener("click",()=>{
@@ -872,6 +1189,10 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
   });
   function undo(){
     vib();
+    document.querySelectorAll('[data-tool="undo"]').forEach(btn=>{
+      btn.classList.add("is-flash");
+      setTimeout(()=>btn.classList.remove("is-flash"),180);
+    });
     if(liveStroke){liveStroke=null;drawing=false;pendingPts=[];}
     else items.pop();
     rememberNotes();
@@ -897,20 +1218,19 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
 
   function updateBookmarkUi(){
     const marked=bookmarks.includes(currentDeckIndex);
-    $("bookmarkBtn").textContent=marked?t("remoteBookmarked"):t("remoteBookmark");
-    $("bookmarkBtn").classList.toggle("active",marked);
+    const bookmarkBtn=$("bookmarkBtn");
+    if(bookmarkBtn){
+      bookmarkBtn.textContent=marked?t("remoteBookmarked"):t("remoteDockBookmark");
+      bookmarkBtn.classList.toggle("active",marked);
+    }
     $("bookmarkFilterBtn").classList.toggle("active",bookmarkOnly);
     const item=currentDeckItem();
     const isBoard=item&&item.t==="b";
     $("toggleBoardBtn").style.display=isBoard?"":"none";
     $("deleteBoardBtn").style.display=isBoard?"":"none";
+    updateDockState();
   }
-  $("bookmarkBtn").addEventListener("click",()=>{
-    sendRaw({type:"bookmark_toggle",page:currentDeckIndex});
-  });
   $("bookmarkFilterBtn").addEventListener("click",()=>{bookmarkOnly=!bookmarkOnly;buildThumbs();});
-  $("insertWhiteBtn").addEventListener("click",()=>{sendRaw({type:"board_insert",after:currentDeckIndex,theme:"white",id:newId("b")});closeMore();});
-  $("insertBlackBtn").addEventListener("click",()=>{sendRaw({type:"board_insert",after:currentDeckIndex,theme:"black",id:newId("b")});closeMore();});
   $("toggleBoardBtn").addEventListener("click",()=>{
     const item=currentDeckItem();
     if(item&&item.t==="b")sendRaw({type:"board_theme",id:item.id,theme:item.theme==="black"?"white":"black"});
@@ -919,13 +1239,6 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     const item=currentDeckItem();
     if(item&&item.t==="b"){sendRaw({type:"board_delete",id:item.id});closeMore();}
   });
-  $("clearPageBtn").addEventListener("click",()=>{
-    items=[];rememberNotes();
-    sendRaw({type:"draw_clear",viewKey:currentViewKey});
-    redrawInk();closeMore();
-  });
-  $("downloadNotesBtn").addEventListener("click",()=>{sendCmd("download_notes");closeMore();});
-  $("blackoutBtn").addEventListener("click",()=>sendCmd("blackout"));
 
   async function renderThumb(card){
     const idx=Number(card.dataset.page);
@@ -1085,7 +1398,10 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     totPage.textContent=total>0?pad(total):"--";
     const aspect=Number(d.aspect);
     if(!pdfDoc&&Number.isFinite(aspect)&&aspect>0.2&&aspect<5)stageAspect=aspect;
-    $("blackoutBtn").classList.toggle("active",Boolean(d.blackout));
+    blackoutOn=Boolean(d.blackout);
+    const blackoutBtn=$("blackoutBtn");
+    if(blackoutBtn)blackoutBtn.classList.toggle("active",blackoutOn);
+    updateDockState();
     setStatus("ok",d.blackout?"remoteBlackoutOn":"remoteSynced");
     layoutStage();
     updateBookmarkUi();
@@ -1130,7 +1446,7 @@ html,body{margin:0;padding:0;width:100%;height:100dvh;overflow:hidden;background
     ws.addEventListener("error",()=>{try{ws.close();}catch{}});
   }
 
-  window.addEventListener("resize",()=>layoutStage());
+  window.addEventListener("resize",()=>{layoutStage();updateDockOverflow();});
   async function keepAwake(){try{if(navigator.wakeLock)await navigator.wakeLock.request("screen");}catch{}}
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){keepAwake();if(!ws||ws.readyState>1)connect();layoutStage();}});
   keepAwake();
